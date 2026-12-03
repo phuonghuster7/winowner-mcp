@@ -1563,6 +1563,45 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
     }
     .theme-btn:hover { background: var(--surface-subtle); color: var(--text-primary); }
 
+    /* Visual UI Breadcrumb Chips (for First-Time OpenAI Setup & ChatGPT Connector Guide) */
+    .ui-path {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin: 6px 0 8px;
+      font-size: 11.5px;
+      line-height: 1.35;
+    }
+    .ui-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 5px;
+      background: var(--surface);
+      border: 1px solid var(--border-input);
+      color: var(--text-primary);
+      font-weight: 600;
+      font-size: 11.5px;
+    }
+    .ui-chip.emph {
+      background: var(--accent-soft);
+      border-color: var(--accent-soft-border);
+      color: var(--accent-hover);
+    }
+    .ui-arrow {
+      color: var(--text-muted);
+      font-weight: 600;
+      user-select: none;
+    }
+    .card-link-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
     /* Step 3 Consent Summary */
     .consent-card {
       background: var(--surface-subtle);
@@ -1926,14 +1965,49 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
           </details>
 
           <form id="connect-form" novalidate>
-            <div class="field-group">
-              <label class="field-label" for="input-tunnel-id" id="lbl-tunnel-id">Tunnel ID</label>
-              <input type="text" id="input-tunnel-id" class="mono-input" placeholder="tunnel_..." autocomplete="off" spellcheck="false" />
-              <div class="field-hint" id="hint-tunnel-id">Dán mã bắt đầu bằng tunnel_ từ trang OpenAI Tunnels.</div>
+            <div class="seg-tabs" role="tablist" aria-label="Credential readiness" style="margin:0 0 10px;">
+              <button type="button" role="tab" aria-selected="true" class="seg-tab active" id="tab-creds-new">Chưa có mã (Hướng dẫn từng bước)</button>
+              <button type="button" role="tab" aria-selected="false" class="seg-tab" id="tab-creds-have">Tôi đã có sẵn mã</button>
             </div>
 
-            <div class="field-group">
-              <label class="field-label" for="input-runtime-key" id="lbl-api-key">API Key</label>
+            <!-- Guided Card 1: Tunnel ID -->
+            <div class="guided-step-card active" id="s2a-card-tid">
+              <div class="card-link-row">
+                <label class="guided-step-title" for="input-tunnel-id" style="cursor:pointer;">
+                  <span class="substep-dot" id="s2a-dot-1">1</span>
+                  <span id="lbl-tunnel-id">Lấy mã Tunnel ID (1 phút)</span>
+                </label>
+                <a href="https://platform.openai.com/settings/organization/tunnels" target="_blank" rel="noopener noreferrer" class="btn btn-sm" id="lnk-openai-tunnels">Mở OpenAI Tunnels ↗</a>
+              </div>
+              <div class="ui-path" id="s2a-path-tid" aria-label="OpenAI Tunnels steps">
+                <span class="ui-chip emph" id="chip-tid-1">Create tunnel</span>
+                <span class="ui-arrow" aria-hidden="true">→</span>
+                <span class="ui-chip" id="chip-tid-2">Đặt tên &amp; chọn Workspace</span>
+                <span class="ui-arrow" aria-hidden="true">→</span>
+                <span class="ui-chip emph" id="chip-tid-3">Sao chép tunnel_...</span>
+              </div>
+              <input type="text" id="input-tunnel-id" class="mono-input" placeholder="tunnel_..." autocomplete="off" spellcheck="false" />
+              <div class="field-hint" id="hint-tunnel-id">Dán mã bắt đầu bằng tunnel_ vừa tạo trên OpenAI Tunnels.</div>
+            </div>
+
+            <!-- Guided Card 2: Runtime API Key -->
+            <div class="guided-step-card" id="s2a-card-key">
+              <div class="card-link-row">
+                <label class="guided-step-title" for="input-runtime-key" style="cursor:pointer;">
+                  <span class="substep-dot" id="s2a-dot-2">2</span>
+                  <span id="lbl-api-key">Tạo API Key riêng (chỉ dùng cho Tunnel)</span>
+                </label>
+                <a href="https://platform.openai.com/settings/organization/api-keys" target="_blank" rel="noopener noreferrer" class="btn btn-sm" id="lnk-openai-keys">Mở OpenAI API Keys ↗</a>
+              </div>
+              <div class="ui-path" id="s2a-path-key" aria-label="OpenAI API Keys steps">
+                <span class="ui-chip emph" id="chip-key-1">Create new secret key</span>
+                <span class="ui-arrow" aria-hidden="true">→</span>
+                <span class="ui-chip" id="chip-key-2">Restricted</span>
+                <span class="ui-arrow" aria-hidden="true">→</span>
+                <span class="ui-chip emph" id="chip-key-3">Tunnels: Read + Use</span>
+                <span class="ui-arrow" aria-hidden="true">→</span>
+                <span class="ui-chip" id="chip-key-4">Sao chép (chỉ hiện 1 lần)</span>
+              </div>
               <div class="input-wrap">
                 <input type="password" id="input-runtime-key" class="has-eye" placeholder="Nhập API Key của bạn" autocomplete="off" />
                 <button type="button" class="input-eye-btn" id="btn-toggle-key-vis">Hiện</button>
@@ -1941,9 +2015,9 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
               <div class="field-hint" id="hint-api-key">Khóa chỉ lưu bảo mật trên máy của bạn và không bao giờ hiển thị lại.</div>
             </div>
 
-            <div class="field-group">
+            <div class="field-group" style="margin-bottom:8px;">
               <span class="field-label" id="lbl-access-mode">Mức truy cập ban đầu</span>
-              <div class="mode-choices" role="radiogroup" aria-labelledby="lbl-access-mode">
+              <div class="mode-choices" role="radiogroup" aria-labelledby="lbl-access-mode" style="margin-bottom:4px;">
                 <label class="mode-card selected" id="mode-card-readonly">
                   <input type="radio" name="connect_auth_mode" id="mode-radio-auth-none" value="auth_none" checked />
                   <div>
@@ -1961,22 +2035,9 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
               </div>
             </div>
 
-            <details class="fluent-details" id="s2-guide-details">
-              <summary id="s2-guide-summary">Xem hướng dẫn lấy Tunnel ID và API Key</summary>
-              <ol id="s2-guide-list">
-                <li id="s2-guide-1">Mở trang OpenAI API Keys để tạo một khóa riêng cho máy tính này.</li>
-                <li id="s2-guide-2">Mở trang OpenAI Tunnels, tạo Tunnel mới và sao chép mã Tunnel ID.</li>
-                <li id="s2-guide-3">Dán cả hai vào biểu mẫu trên rồi bấm Kết nối và tiếp tục.</li>
-              </ol>
-              <div style="display:flex; gap:12px; margin-top:6px; font-size:12.5px;">
-                <a href="https://platform.openai.com/settings/organization/api-keys" target="_blank" rel="noopener noreferrer" style="color:var(--accent);" id="lnk-openai-keys">Mở OpenAI API Keys ↗</a>
-                <a href="https://platform.openai.com/settings/organization/tunnels" target="_blank" rel="noopener noreferrer" style="color:var(--accent);" id="lnk-openai-tunnels">Mở OpenAI Tunnels ↗</a>
-              </div>
-            </details>
-
             <div class="btn-row">
               <button type="submit" class="btn btn-primary" id="btn-submit-connect">Kết nối và tiếp tục</button>
-              <button type="button" class="btn btn-link hidden" id="btn-cancel-change-tunnel">Quay lại kiểm tra</button>
+              <button type="button" class="btn btn-link hidden" id="btn-cancel-change-tunnel">Quay lại hướng dẫn</button>
             </div>
           </form>
         </div>
@@ -2012,17 +2073,41 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
               <button type="button" role="tab" aria-selected="false" class="seg-tab" id="tab-plugin-existing">Đã có plugin</button>
             </div>
 
-            <ol class="ui-guide-list" id="s2b-guide-new">
-              <li id="s2b-new-1">Bấm nút Mở trang kết nối ChatGPT bên dưới (đăng nhập sẵn).</li>
-              <li id="s2b-new-2">Nhấn dấu cộng (+) → Add custom MCP server.</li>
-              <li id="s2b-new-3">Mục Connection chọn Tunnel, dán Tunnel ID ở trên; chọn Authentication: No authentication rồi bấm Create.</li>
-            </ol>
+            <div id="s2b-guide-new">
+              <div class="ui-path" id="s2b-new-chips">
+                <span class="ui-chip emph">+</span>
+                <span class="ui-arrow" aria-hidden="true">→</span>
+                <span class="ui-chip">Add custom MCP server</span>
+                <span class="ui-arrow" aria-hidden="true">→</span>
+                <span class="ui-chip emph">Connection: Tunnel</span>
+                <span class="ui-arrow" aria-hidden="true">→</span>
+                <span class="ui-chip" id="s2b-chip-auth">Authentication: No authentication</span>
+                <span class="ui-arrow" aria-hidden="true">→</span>
+                <span class="ui-chip emph">Create</span>
+              </div>
+              <ol class="ui-guide-list" style="margin-top:4px;">
+                <li id="s2b-new-1">Sao chép Tunnel ID ở trên, rồi bấm Mở trang kết nối ChatGPT bên dưới.</li>
+                <li id="s2b-new-2">Điền tên (ví dụ: WinOwner), chọn Connection: Tunnel rồi dán Tunnel ID.</li>
+                <li id="s2b-new-3">Mục Authentication chọn No authentication, tích xác nhận rồi bấm Create.</li>
+              </ol>
+            </div>
 
-            <ol class="ui-guide-list hidden" id="s2b-guide-existing">
-              <li id="s2b-ex-1">Mở trang Apps & Connectors và chọn plugin WinOwner đã tạo trước đó.</li>
-              <li id="s2b-ex-2">Kiểm tra đúng Tunnel ID ở trên (nếu mới đổi ID hãy cập nhật lại) và bấm Refresh.</li>
-              <li id="s2b-ex-3">Mở một đoạn chat mới và bật plugin WinOwner trước khi gửi lệnh.</li>
-            </ol>
+            <div id="s2b-guide-existing" class="hidden">
+              <div class="ui-path" id="s2b-ex-chips">
+                <span class="ui-chip">Settings</span>
+                <span class="ui-arrow" aria-hidden="true">→</span>
+                <span class="ui-chip">Apps &amp; Connectors</span>
+                <span class="ui-arrow" aria-hidden="true">→</span>
+                <span class="ui-chip emph">WinOwner</span>
+                <span class="ui-arrow" aria-hidden="true">→</span>
+                <span class="ui-chip emph">Refresh</span>
+              </div>
+              <ol class="ui-guide-list" style="margin-top:4px;">
+                <li id="s2b-ex-1">Mở trang Apps &amp; Connectors và chọn plugin WinOwner đã tạo trước đó.</li>
+                <li id="s2b-ex-2">Kiểm tra đúng Tunnel ID ở trên (cập nhật nếu bạn vừa đổi ID) và bấm Refresh.</li>
+                <li id="s2b-ex-3">Mở một đoạn chat mới và bật plugin WinOwner trước khi gửi lệnh.</li>
+              </ol>
+            </div>
 
             <div class="btn-row" style="margin-top:6px;">
               <a href="https://chatgpt.com/#settings/Connectors" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" id="btn-open-chatgpt-plugins">Mở trang kết nối ChatGPT ↗</a>
@@ -2296,6 +2381,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
     let currentLang = 'vi';
     let currentTheme = 'auto';
     let pluginTabMode = 'new';
+    let credsTabMode = 'new';
     let latestState = null;
     let uiOverrideState = null; // 'loading' | 'connecting' | 'connection_failed' | 'reconnecting' | 'offline' | null
     let manualStepView = null;  // 1 | 2 | 3 | 4 | null
@@ -2357,10 +2443,10 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         s2ErrorHint: 'Kiểm tra lại Tunnel ID, API Key và kết nối mạng của bạn.',
         s2ErrorInvalidTid: 'Mã Tunnel ID chưa đúng định dạng (bắt đầu bằng tunnel_).',
         s2ErrorInvalidKey: 'Vui lòng nhập API Key hợp lệ.',
-        lblTid: 'Tunnel ID',
-        hintTid: 'Dán mã bắt đầu bằng tunnel_ từ trang OpenAI Tunnels.',
-        lblKey: 'API Key',
-        placeholderKey: 'Nhập API Key của bạn',
+        lblTid: 'Lấy mã Tunnel ID (1 phút)',
+        hintTid: 'Dán mã bắt đầu bằng tunnel_ vừa tạo trên OpenAI Tunnels.',
+        lblKey: 'Tạo API Key riêng (chỉ dùng cho Tunnel)',
+        placeholderKey: 'Dán API Key (hiện 1 lần khi tạo)',
         hintKey: 'Khóa chỉ lưu bảo mật trên máy của bạn và không bao giờ hiển thị lại.',
         btnShow: 'Hiện',
         btnHide: 'Ẩn',
@@ -2369,12 +2455,17 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         modeRoDesc: 'Chỉ đọc thông tin an toàn, không thay đổi tệp.',
         modeConfirmTitle: 'Cho phép thao tác khi tôi xác nhận',
         modeConfirmDesc: 'Cấp quyền làm việc sau khi bạn xác nhận rõ ràng ở bước tiếp theo.',
-        s2GuideSummary: 'Xem hướng dẫn lấy Tunnel ID và API Key',
-        s2Guide1: 'Mở trang OpenAI API Keys để tạo một khóa riêng cho máy tính này.',
-        s2Guide2: 'Mở trang OpenAI Tunnels, tạo đường truyền mới và sao chép Tunnel ID.',
-        s2Guide3: 'Dán cả hai vào biểu mẫu trên rồi bấm Kết nối và tiếp tục.',
+        tabCredsNew: 'Chưa có mã (Hướng dẫn từng bước)',
+        tabCredsHave: 'Tôi đã có sẵn mã',
+        chipTid2: 'Đặt tên & chọn Workspace',
+        chipTid3: 'Sao chép tunnel_...',
+        chipKey4: 'Sao chép (chỉ hiện 1 lần)',
         lnkKeys: 'Mở OpenAI API Keys ↗',
         lnkTunnels: 'Mở OpenAI Tunnels ↗',
+        chipAuthNone: 'Authentication: No authentication',
+        chipAuthOauth: 'Authentication: OAuth',
+        s2bNew1: 'Sao chép Tunnel ID ở trên, rồi bấm Mở trang kết nối ChatGPT bên dưới.',
+        s2bNew2: 'Điền tên (ví dụ: WinOwner), chọn Connection: Tunnel rồi dán Tunnel ID.',
         btnConnect: 'Kết nối và tiếp tục',
         btnConnecting: 'Đang kết nối...',
         btnRetry: 'Thử lại',
@@ -2528,10 +2619,10 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         s2ErrorHint: 'Check your Tunnel ID, API Key, and internet connection.',
         s2ErrorInvalidTid: 'Tunnel ID format looks invalid (it should start with tunnel_).',
         s2ErrorInvalidKey: 'Please enter a valid API Key.',
-        lblTid: 'Tunnel ID',
-        hintTid: 'Paste the ID starting with tunnel_ from OpenAI Tunnels.',
-        lblKey: 'API Key',
-        placeholderKey: 'Enter your API Key',
+        lblTid: 'Get your Tunnel ID (1 min)',
+        hintTid: 'Paste the tunnel_... ID created in OpenAI Tunnels.',
+        lblKey: 'Create a Tunnel API Key (1 min)',
+        placeholderKey: 'Paste API Key (shown once on creation)',
         hintKey: 'Stored securely on this computer only and never displayed again.',
         btnShow: 'Show',
         btnHide: 'Hide',
@@ -2540,12 +2631,17 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         modeRoDesc: 'Safely read information only; no file changes.',
         modeConfirmTitle: 'Allow actions when I confirm',
         modeConfirmDesc: 'Enables work actions only after you explicitly approve on the next step.',
-        s2GuideSummary: 'How to get Tunnel ID & API Key',
-        s2Guide1: 'Open OpenAI API Keys and create a key dedicated to this computer.',
-        s2Guide2: 'Open OpenAI Tunnels, create a new tunnel, and copy its Tunnel ID.',
-        s2Guide3: 'Paste both values above and click Connect and continue.',
+        tabCredsNew: 'New user (Step-by-step)',
+        tabCredsHave: 'I already have ID & Key',
+        chipTid2: 'Name & pick Workspace',
+        chipTid3: 'Copy tunnel_...',
+        chipKey4: 'Copy (shown once)',
         lnkKeys: 'Open OpenAI API Keys ↗',
         lnkTunnels: 'Open OpenAI Tunnels ↗',
+        chipAuthNone: 'Authentication: No authentication',
+        chipAuthOauth: 'Authentication: OAuth',
+        s2bNew1: 'Copy your Tunnel ID above, then click Open ChatGPT Connectors below.',
+        s2bNew2: 'Enter a name (e.g. WinOwner), choose Connection: Tunnel and paste your Tunnel ID.',
         btnConnect: 'Connect and continue',
         btnConnecting: 'Connecting...',
         btnRetry: 'Try again',
@@ -2818,10 +2914,11 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       setText('mode-readonly-desc', T('modeRoDesc'));
       setText('mode-confirm-title', T('modeConfirmTitle'));
       setText('mode-confirm-desc', T('modeConfirmDesc'));
-      setText('s2-guide-summary', T('s2GuideSummary'));
-      setText('s2-guide-1', T('s2Guide1'));
-      setText('s2-guide-2', T('s2Guide2'));
-      setText('s2-guide-3', T('s2Guide3'));
+      setText('tab-creds-new', T('tabCredsNew'));
+      setText('tab-creds-have', T('tabCredsHave'));
+      setText('chip-tid-2', T('chipTid2'));
+      setText('chip-tid-3', T('chipTid3'));
+      setText('chip-key-4', T('chipKey4'));
       setText('lnk-openai-keys', T('lnkKeys'));
       setText('lnk-openai-tunnels', T('lnkTunnels'));
       setText('btn-cancel-change-tunnel', T('btnCancelChange'));
@@ -3108,6 +3205,41 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       }
     }
 
+    function setCredsTabMode(mode) {
+      credsTabMode = mode === 'have' ? 'have' : 'new';
+      const showGuide = credsTabMode === 'new';
+      const tabNew = document.getElementById('tab-creds-new');
+      const tabHave = document.getElementById('tab-creds-have');
+      if (tabNew) {
+        tabNew.classList.toggle('active', showGuide);
+        tabNew.setAttribute('aria-selected', showGuide ? 'true' : 'false');
+      }
+      if (tabHave) {
+        tabHave.classList.toggle('active', !showGuide);
+        tabHave.setAttribute('aria-selected', !showGuide ? 'true' : 'false');
+      }
+      showEl('s2a-path-tid', showGuide);
+      showEl('s2a-path-key', showGuide);
+    }
+
+    function syncStep2AValidation() {
+      const tidEl = document.getElementById('input-tunnel-id');
+      const keyEl = document.getElementById('input-runtime-key');
+      const cardTid = document.getElementById('s2a-card-tid');
+      const cardKey = document.getElementById('s2a-card-key');
+      const dot1 = document.getElementById('s2a-dot-1');
+      const dot2 = document.getElementById('s2a-dot-2');
+
+      const tid = (tidEl ? tidEl.value : '').trim().toLowerCase();
+      const tidOk = /^tunnel_(?:[a-z0-9]{32}|[a-z0-9]{4}_[a-z0-9]{32})$/.test(tid);
+      const keyOk = (keyEl ? keyEl.value : '').trim().length >= 20;
+
+      if (cardTid) cardTid.className = 'guided-step-card ' + (tidOk ? 'done' : 'active');
+      if (dot1) dot1.textContent = tidOk ? '✓' : '1';
+      if (cardKey) cardKey.className = 'guided-step-card ' + (keyOk ? 'done' : (tidOk ? 'active' : ''));
+      if (dot2) dot2.textContent = keyOk ? '✓' : '2';
+    }
+
     function setPluginTabMode(mode) {
       pluginTabMode = mode === 'existing' ? 'existing' : 'new';
       const isNew = pluginTabMode === 'new';
@@ -3178,9 +3310,12 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
           : (uiState === 'connection_failed' ? T('btnRetry') : T('btnConnect'));
         tidInput.disabled = isConnecting;
         document.getElementById('input-runtime-key').disabled = isConnecting;
+        setCredsTabMode(credsTabMode);
+        syncStep2AValidation();
       } else {
         showEl('s2b-tid-bar', Boolean(tunnelId));
         setText('s2b-tunnel-id-val', tunnelId || '—');
+        setText('s2b-chip-auth', authMode === 'oauth' ? T('chipAuthOauth') : T('chipAuthNone'));
         setText('s2b-new-3', authMode === 'oauth' ? T('s2bNew3Oauth') : T('s2bNew3AuthNone'));
         setPluginTabMode(pluginTabMode);
 
@@ -3883,6 +4018,10 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         uiOverrideState = null;
         renderState(latestState);
       });
+      document.getElementById('tab-creds-new').addEventListener('click', () => setCredsTabMode('new'));
+      document.getElementById('tab-creds-have').addEventListener('click', () => setCredsTabMode('have'));
+      document.getElementById('input-tunnel-id').addEventListener('input', syncStep2AValidation);
+      document.getElementById('input-runtime-key').addEventListener('input', syncStep2AValidation);
       document.getElementById('btn-copy-tunnel-id').addEventListener('click', (ev) => {
         const tid = (document.getElementById('s2b-tunnel-id-val').textContent || '').trim();
         if (tid && tid !== '—') copyTextToClipboard(tid, ev.currentTarget);
