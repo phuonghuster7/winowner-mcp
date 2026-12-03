@@ -700,6 +700,26 @@ class _SQLiteOAuthPersistence:
             )
             conn.execute(
                 """
+                CREATE TABLE IF NOT EXISTS chatgpt_handshake_state (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    handshake_observed INTEGER NOT NULL DEFAULT 0,
+                    tools_list_observed INTEGER NOT NULL DEFAULT 0,
+                    last_handshake_client TEXT DEFAULT '',
+                    last_handshake_method TEXT DEFAULT '',
+                    last_handshake_at REAL
+                )
+                """
+            )
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO chatgpt_handshake_state (
+                    id, handshake_observed, tools_list_observed,
+                    last_handshake_client, last_handshake_method, last_handshake_at
+                ) VALUES (1, 0, 0, '', '', NULL)
+                """
+            )
+            conn.execute(
+                """
                 CREATE TABLE IF NOT EXISTS owner_runtime_state (
                     id INTEGER PRIMARY KEY CHECK (id = 1),
                     approved_profile TEXT NOT NULL DEFAULT 'read_only',
@@ -1773,6 +1793,37 @@ class _SQLiteOAuthPersistence:
                 (str(tool_name or ""), now, auth_mode, clean_cid, verifiable),
             )
 
+    def record_chatgpt_handshake(
+        self,
+        *,
+        method: str,
+        client_name: str = "",
+    ) -> None:
+        """Record an authenticated remote MCP plugin handshake or tools/list discovery (never marks read tool verified)."""
+        now = time.time()
+        clean_method = str(method or "").strip()[:64]
+        clean_client = str(client_name or "").strip()[:120]
+        is_tools_list = 1 if clean_method == "tools/list" else 0
+        with self._db() as conn:
+            conn.execute(
+                """
+                INSERT INTO chatgpt_handshake_state (
+                    id, handshake_observed, tools_list_observed,
+                    last_handshake_client, last_handshake_method, last_handshake_at
+                ) VALUES (1, 1, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    handshake_observed = 1,
+                    tools_list_observed = MAX(chatgpt_handshake_state.tools_list_observed, excluded.tools_list_observed),
+                    last_handshake_client = CASE
+                        WHEN excluded.last_handshake_client != '' THEN excluded.last_handshake_client
+                        ELSE chatgpt_handshake_state.last_handshake_client
+                    END,
+                    last_handshake_method = excluded.last_handshake_method,
+                    last_handshake_at = excluded.last_handshake_at
+                """,
+                (is_tools_list, clean_client, clean_method, now),
+            )
+
     def get_chatgpt_connection_state(self) -> dict[str, Any]:
         with self._db() as conn:
             row = conn.execute(
@@ -1782,6 +1833,22 @@ class _SQLiteOAuthPersistence:
                 FROM chatgpt_connection_state WHERE id = 1
                 """
             ).fetchone()
+            hs_row = conn.execute(
+                """
+                SELECT handshake_observed, tools_list_observed,
+                       last_handshake_client, last_handshake_method, last_handshake_at
+                FROM chatgpt_handshake_state WHERE id = 1
+                """
+            ).fetchone()
+            hs_observed = bool(hs_row["handshake_observed"]) if hs_row else False
+            tl_observed = bool(hs_row["tools_list_observed"]) if hs_row else False
+            hs_client = str(hs_row["last_handshake_client"] or "") if hs_row else ""
+            hs_ts = hs_row["last_handshake_at"] if hs_row else None
+            hs_iso = (
+                time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(hs_ts)))
+                if hs_ts is not None
+                else None
+            )
             if not row:
                 return {
                     "verified_read_tool_call": False,
@@ -1790,6 +1857,10 @@ class _SQLiteOAuthPersistence:
                     "last_auth_mode": "none",
                     "last_client_id_masked": "",
                     "supports_verifiable_owner_identity": False,
+                    "handshake_observed": hs_observed,
+                    "tools_list_observed": tl_observed,
+                    "last_handshake_client": hs_client or None,
+                    "last_handshake_at": hs_iso,
                 }
             cid = str(row["last_client_id"] or "")
             masked = f"{cid[:12]}..." if len(cid) > 15 else cid
@@ -1807,6 +1878,10 @@ class _SQLiteOAuthPersistence:
                 "last_client_id": cid,
                 "last_client_id_masked": masked,
                 "supports_verifiable_owner_identity": bool(row["supports_verifiable_owner_identity"]),
+                "handshake_observed": hs_observed,
+                "tools_list_observed": tl_observed,
+                "last_handshake_client": hs_client or None,
+                "last_handshake_at": hs_iso,
             }
 
     def create_owner_pairing_challenge(

@@ -1372,3 +1372,151 @@ def test_nine_lifecycle_ui_states_logs_redaction_rollback_and_live_probes():
         shutil.rmtree(env["td"], ignore_errors=True)
 
 
+def test_guided_step2_handshake_tracking_tunnel_metadata_and_dark_theme():
+    """Verify Guided Connection Wizard in Step 2:
+    1. _default_tunnel_probe safely extracts non-secret tunnel_id & auth_mode from winowner.yaml.
+    2. tunnel-client startup probe (initialize without ChatGPT clientInfo) does NOT advance Step 2;
+       ChatGPT tools/list sets handshake_observed + tools_list_observed WITHOUT falsely marking
+       verified_read_tool_call = True.
+    3. Real read tool call sets verified_read_tool_call = True cleanly.
+    4. /setup HTML/CSS/JS supports Light & Dark modes, all 5 explicit Step 2 stages,
+       1-click Tunnel ID copy, New/Existing plugin tabs, official Connectors & ?q= links,
+       auto-advance on verification, zero infinite spinner on wait box, and passes node --check.
+    """
+    env = _build_dual_surface_env(profile="read_only")
+    try:
+        import re
+        from setup_center import _default_tunnel_probe
+
+        # 1. _default_tunnel_probe parses tunnel_id & auth_mode from winowner.yaml without secrets
+        yaml_dir = Path(env["td"]) / "probe_root" / "runtime" / "tunnel"
+        yaml_dir.mkdir(parents=True, exist_ok=True)
+        (yaml_dir / "winowner.yaml").write_text(
+            "config_version: 1\ncontrol_plane:\n  tunnel_id: tunnel_abcdef0123456789abcdef0123456789\n"
+            "  api_key: env:CONTROL_PLANE_API_KEY\nmcp:\n  extra_headers:\n    Authorization: env:WINOWNER_INTERNAL_AUTH\n",
+            encoding="utf-8",
+        )
+        probe_res = _default_tunnel_probe(Path(env["td"]) / "probe_root", port=19768)
+        assert probe_res["configured"] is True
+        assert probe_res["connected"] is False
+        assert probe_res["status_code"] == "TUNNEL_NOT_RUNNING"
+        assert probe_res["tunnel_id"] == "tunnel_abcdef0123456789abcdef0123456789"
+        assert probe_res["auth_mode"] == "auth_none"
+
+        a_client = env["adapter_client"]
+        ws = env["ws"]
+        c_client = env["console_client"]
+        csrf_tok = _login_setup_center(c_client)
+
+        # Configure fallback tunnel ready without handshake yet -> Step 2 waiting for plugin
+        conn = c_client.post(
+            "/setup/api/actions/connect-chatgpt",
+            headers={"X-CSRF-Token": csrf_tok},
+            json={
+                "tunnel_id": "tunnel_1234567890abcdef1234567890abcdef",
+                "runtime_api_key": "rk_valid_length_runtime_key_test_guided_01",
+            },
+        )
+        assert conn.status_code == 200, conn.text
+        st1 = c_client.get("/setup/api/state").json()
+        assert st1["tunnel_details"]["tunnel_id"] == "tunnel_1234567890abcdef1234567890abcdef"
+        assert st1["tunnel_details"]["auth_mode"] == "auth_none"
+        assert st1["chatgpt_connection"]["handshake_observed"] is False
+        assert st1["chatgpt_connection"]["verified_read_tool_call"] is False
+
+        # 2a. Local tunnel-client startup initialize probe via /mcp MUST NOT trigger handshake_observed
+        hdrs = {"Authorization": f"Bearer {TEST_TUNNEL_BEARER}", "Mcp-Protocol-Version": "2025-03-26"}
+        init_res = a_client.post(
+            "/mcp",
+            headers=hdrs,
+            json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-03-26",
+                    "clientInfo": {"name": "tunnel-client", "version": "0.0.20"},
+                },
+            },
+        )
+        assert init_res.status_code == 200, init_res.text
+        mcp_hdr = {**hdrs, "Mcp-Session-Id": init_res.headers["Mcp-Session-Id"]}
+        st_after_probe = c_client.get("/setup/api/state").json()
+        assert st_after_probe["chatgpt_connection"]["handshake_observed"] is False
+        assert st_after_probe["chatgpt_connection"]["verified_read_tool_call"] is False
+
+        # 2b. Remote MCP tools/list (ChatGPT creating/refreshing plugin) sets handshake_observed
+        #     while keeping verified_read_tool_call STRICTLY False!
+        tl_res = a_client.post(
+            "/mcp",
+            headers=mcp_hdr,
+            json={"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+        )
+        assert tl_res.status_code == 200 and "tools" in tl_res.json().get("result", {})
+        st_after_tl = c_client.get("/setup/api/state").json()
+        assert st_after_tl["chatgpt_connection"]["handshake_observed"] is True
+        assert st_after_tl["chatgpt_connection"]["tools_list_observed"] is True
+        assert st_after_tl["chatgpt_connection"]["verified_read_tool_call"] is False
+        assert st_after_tl["state"] == "LOCAL_READY"
+
+        # 3. Real authenticated read-only tool call marks verified_read_tool_call = True
+        tc_res = a_client.post(
+            "/mcp",
+            headers=mcp_hdr,
+            json={
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {"name": "agent_read_file", "arguments": {"workspace_root": str(ws), "path": "hello.txt"}},
+            },
+        )
+        assert tc_res.status_code == 200 and "error" not in tc_res.json()
+        st_after_call = c_client.get("/setup/api/state").json()
+        assert st_after_call["chatgpt_connection"]["verified_read_tool_call"] is True
+        assert st_after_call["state"] == "CHATGPT_CONNECTED"
+
+        # 4. Guided Step 2 & Dark Theme UI markers + node --check
+        html = c_client.get("/setup").text
+        for marker in (
+            ':root[data-theme="dark"]',
+            "@media (prefers-color-scheme: dark)",
+            'id="theme-toggle-btn"',
+            'data-s2-stage="tunnel_not_running"',
+            'id="s2-stopped-alert"',
+            'id="s2b-tid-bar"',
+            'id="s2b-tunnel-id-val"',
+            'id="btn-copy-tunnel-id"',
+            'id="tab-plugin-new"',
+            'id="tab-plugin-existing"',
+            'id="s2b-guide-new"',
+            'id="s2b-guide-existing"',
+            'href="https://chatgpt.com/#settings/Connectors"',
+            'id="btn-open-chatgpt-prompt"',
+            "https://chatgpt.com/?q=",
+            "awaiting_plugin",
+            "awaiting_tool_call",
+            "manualStepView = null;",
+        ):
+            assert marker in html, f"Missing Guided Step 2 marker: {marker}"
+
+        # Ensure #s2b-wait-box does NOT contain an infinite spinner element
+        wait_box_m = re.search(r'<div[^>]*id="s2b-wait-box"[^>]*>.*?</div>\s*</div>\s*</div>', html, re.S)
+        assert wait_box_m is not None
+        assert "spinner" not in wait_box_m.group(0), "s2b-wait-box must NOT render an infinite spinner!"
+        assert ".innerHTML" not in html
+
+        node_bin = shutil.which("node")
+        if node_bin:
+            import subprocess
+
+            script_m = re.search(r"<script>(.*?)</script>", html, re.S)
+            assert script_m is not None
+            js_tmp = Path(env["td"]) / "guided_setup_check.js"
+            js_tmp.write_text(script_m.group(1), encoding="utf-8")
+            chk = subprocess.run([node_bin, "--check", str(js_tmp)], capture_output=True, text=True, timeout=15)
+            assert chk.returncode == 0, f"Inline JS syntax error: {chk.stderr}"
+    finally:
+        shutil.rmtree(env["td"], ignore_errors=True)
+
+
+

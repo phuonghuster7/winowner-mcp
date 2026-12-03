@@ -1925,6 +1925,16 @@ class MCPGatewayServer:
             client_proto = params.get("protocolVersion", "2024-11-05")
             supported = ("2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25")
             negotiated_proto = client_proto if client_proto in supported else supported[-1]
+            c_info = params.get("clientInfo") if isinstance(params.get("clientInfo"), dict) else {}
+            c_name = str(c_info.get("name") or "").strip()
+            c_lower = c_name.lower()
+            is_local_tunnel_probe = (not c_lower) or c_lower.startswith("tunnel-client") or c_lower.startswith("tunnel_client") or ("harpoon" in c_lower)
+            pers = getattr(self, "_oauth_persistence", None)
+            if not is_local_tunnel_probe and pers is not None and hasattr(pers, "record_chatgpt_handshake"):
+                try:
+                    pers.record_chatgpt_handshake(method="initialize", client_name=c_name)
+                except Exception:
+                    pass
             return {
                 "jsonrpc": "2.0",
                 "id": req_id,
@@ -1986,6 +1996,12 @@ class MCPGatewayServer:
                 active_grant_default=active_grant_default,
                 advertised_schemes=advertised_schemes,
             )
+            pers = getattr(self, "_oauth_persistence", None)
+            if pers is not None and hasattr(pers, "record_chatgpt_handshake"):
+                try:
+                    pers.record_chatgpt_handshake(method="tools/list", client_name="")
+                except Exception:
+                    pass
             return {
                 "jsonrpc": "2.0",
                 "id": req_id,
