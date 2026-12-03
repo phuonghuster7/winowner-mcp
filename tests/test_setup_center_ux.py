@@ -1495,7 +1495,7 @@ def test_guided_step2_handshake_tracking_tunnel_metadata_and_dark_theme():
             'id="guide-modal-action"',
             "https://platform.openai.com/settings/organization/tunnels",
             "https://platform.openai.com/settings/organization/api-keys",
-            "https://chatgpt.com/#settings/Connectors",
+            "https://chatgpt.com/plugins",
             "https://chatgpt.com/?q=",
             'data-s2-stage="tunnel_not_running"',
             'id="s2-stopped-alert"',

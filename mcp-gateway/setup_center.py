@@ -1815,7 +1815,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
           <!-- Stage 2B-1: Connect ChatGPT Plugin -->
           <div id="s2b-stage-plugin">
             <p class="step2b-lead" id="s2b-plugin-lead">Mở ChatGPT và gắn ứng dụng WinOwner bằng Tunnel ID ở trên (hoặc làm mới nếu đã tạo trước đó).</p>
-            <a href="https://chatgpt.com/#settings/Connectors" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-full" id="btn-open-chatgpt-plugins">
+            <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-full" id="btn-open-chatgpt-plugins">
               <span id="s2b-open-chatgpt-lbl">Mở trang kết nối ChatGPT</span>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
             </a>
@@ -2145,9 +2145,9 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
           titleEn: 'Step 1/2 — Connect WinOwner in ChatGPT',
           descVi: 'Mở trang Connectors/Plugins trong ChatGPT, nhấn Add -> Add custom server, chọn mục Tunnel, dán Tunnel ID đã sao chép và nhấn Create (nếu đã có sẵn, mở plugin cũ và nhấn Refresh).',
           descEn: 'Open ChatGPT Connectors/Plugins, click Add -> Add custom server, choose Tunnel, paste your copied Tunnel ID and click Create (or open your existing plugin and click Refresh).',
-          url: 'https://chatgpt.com/#settings/Connectors',
+          url: 'https://chatgpt.com/plugins',
           ctaVi: 'Mở trang kết nối ChatGPT',
-          ctaEn: 'Open ChatGPT Connectors'
+          ctaEn: 'Open ChatGPT Plugins'
         },
         {
           imgVi: '/setup/assets/guide-04-vi.png',
@@ -2156,7 +2156,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
           titleEn: 'Step 2/2 — Notification Preferences (Optional)',
           descVi: 'Trong cài đặt ứng dụng trên ChatGPT, bạn có thể chọn mức hỏi xác nhận trước khi chạy công cụ. WinOwner vẫn luôn giữ chế độ Chỉ xem an toàn ở phía máy tính.',
           descEn: 'Inside the ChatGPT app settings, you can adjust confirmation prompts. WinOwner always keeps Read-Only protection enforced locally on your PC.',
-          url: 'https://chatgpt.com/#settings/Connectors',
+          url: 'https://chatgpt.com/plugins',
           ctaVi: 'Mở cài đặt ChatGPT',
           ctaEn: 'Open ChatGPT Settings'
         }
@@ -2359,7 +2359,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         btnChangeTunnel: 'Change connection',
         s2bTidLbl: 'Tunnel ID',
         s2bPluginLead: 'Open ChatGPT and attach the WinOwner app using the Tunnel ID above (or refresh your existing one).',
-        s2bOpenChatGpt: 'Open ChatGPT Connectors',
+        s2bOpenChatGpt: 'Open ChatGPT Plugins',
         s2bPluginGuide: 'View illustrated step-by-step guide',
         s2bPluginOk: 'App connected in ChatGPT',
         s2bPromptLead: 'Send the read-only verification prompt below inside ChatGPT to finish connecting.',
