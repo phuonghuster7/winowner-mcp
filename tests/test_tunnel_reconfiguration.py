@@ -10,8 +10,9 @@ Verifies:
 4. Post-cutover automatic rollback: if cutover or post-cutover `/readyz` fails (e.g. `-SimulateCutoverFailure`
    or unready new tunnel), `Connect-ChatGPT.ps1` automatically restores the backed-up `winowner.yaml`,
    secret keys, and binaries with SHA-256 verification and restarts the previous verified task.
-5. OAuth 2.1 tunnel mode (`-AuthMode oauth`) writes `oauth_discovery: enabled` without static
-   `Authorization` header clobbering, while default `-AuthMode auth_none` preserves `oauth_discovery: disabled`.
+5. OAuth 2.1 tunnel mode (`-AuthMode oauth`) omits static `extra_headers` / `Authorization`
+   header clobbering, while default `-AuthMode auth_none` injects `Authorization` and both
+   modes omit unsupported `oauth_discovery` keys rejected by `tunnel-client v0.0.20` strict YAML.
 6. `Connect-ChatGPT.cmd` and `Disconnect-ChatGPT.cmd` retain strict CRLF line endings and support
    non-interactive `-DryRun` / `-Yes` without touching production tasks or ports.
 """
@@ -362,6 +363,6 @@ $sec = ConvertTo-SecureString 'sk_new_valid_runtime_key_2222222222222' -AsPlainT
     assert "TUNNEL_RECONFIGURE_PASS" in out_ok
     assert "TUNNEL_SETUP_PASS" in out_ok
     new_yaml = profile_path.read_text(encoding="utf-8")
-    assert "oauth_discovery: enabled" in new_yaml
+    assert "oauth_discovery" not in new_yaml
     assert "extra_headers:" not in new_yaml
     assert _sha256_hex(plane_key) != orig_plane_sha

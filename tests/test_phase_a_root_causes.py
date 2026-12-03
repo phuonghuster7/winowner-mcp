@@ -433,8 +433,10 @@ def test_connect_chatgpt_reuses_cached_verified_runtime_hashes():
     assert "$cached.manifest_hash -eq $manifestHash" in content
     assert "Get-PortableSha256" in content
     assert "$stageCacheFile" in content
-    # Verify doctor output capture & secret scrubbing on pre-cutover failure
+    # Verify doctor output capture, failure prioritization & secret scrubbing without unsupported YAML keys
+    assert "oauth_discovery:" not in content
     assert "$doctorRaw=" in content
     assert "$doctorExit=$LASTEXITCODE" in content
+    assert "FAILED_CHECKS" in content
     assert "[REDACTED]" in content
     assert "Tunnel doctor failed; no autostart task registered and existing configuration was not modified" in content

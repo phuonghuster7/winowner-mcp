@@ -249,7 +249,6 @@ mcp:
   server_urls:
     - channel: main
       url: http://127.0.0.1:$Port/mcp
-  oauth_discovery: enabled
 "@
     } else {
         $yaml=@"
@@ -265,7 +264,6 @@ mcp:
     Authorization: env:WINOWNER_INTERNAL_AUTH
   discovery_extra_headers:
     Authorization: env:WINOWNER_INTERNAL_AUTH
-  oauth_discovery: disabled
 "@
     }
     [IO.File]::WriteAllText($stageProfile,$yaml,[Text.UTF8Encoding]::new($false))
@@ -300,7 +298,8 @@ mcp:
         $planeSecret=''
         $diagTail=''
         if($diagLines.Count -gt 0){
-            $tailSlice=@($diagLines | Select-Object -Last 6)
+            $failLines=@($diagLines | Where-Object { $_ -match '^(?:CHECK\s+\S+\s+FAIL\b|FAILED_CHECKS\b|.*yaml:|.*unmarshal)' })
+            $tailSlice=if($failLines.Count -gt 0){@($failLines | Select-Object -First 6)}else{@($diagLines | Select-Object -Last 6)}
             $diagTail=' [' + ($tailSlice -join ' | ') + ']'
             if($diagTail.Length -gt 420){$diagTail=$diagTail.Substring(0,417) + '...]'}
         }
