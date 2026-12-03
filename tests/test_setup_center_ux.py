@@ -1043,13 +1043,15 @@ def test_fluent_four_step_wizard_zero_jargon_and_zero_innerhtml_anywhere():
     try:
         html = env["console_client"].get("/setup").text
 
-        # Fluent Light Design System tokens & layout geometry
+        # Fluent Light Design System tokens & layout geometry (Final Minimal UI: 480-520px centered panel, 16px radius)
         for token in (
             "--canvas: #f3f3f3",
             "--surface: #ffffff",
             "--accent: #0067c0",
-            "max-width: 560px",
+            "max-width: 500px",
+            "border-radius: 16px",
             'id="lang-toggle-btn"',
+            'id="theme-toggle-btn"',
             'id="btn-advanced-settings"',
             'id="stepper-container"',
             'id="wizard-main"',
@@ -1057,6 +1059,7 @@ def test_fluent_four_step_wizard_zero_jargon_and_zero_innerhtml_anywhere():
             'id="step-view-2"',
             'id="step-view-3"',
             'id="step-view-4"',
+            'id="guide-modal"',
             'id="advanced-drawer"',
             'class="drawer-backdrop hidden"',
             'data-ui-state="loading"',
@@ -1079,6 +1082,10 @@ def test_fluent_four_step_wizard_zero_jargon_and_zero_innerhtml_anywhere():
             "Advanced Settings",
         ):
             assert token in html, f"Missing expected Fluent wizard marker: {token}"
+
+        # Zero decorative emojis anywhere in the minimal wizard HTML/CSS/JS
+        decorative_emojis = [c for c in html if ord(c) >= 0x1F300 or (0x2600 <= ord(c) <= 0x27BF)]
+        assert not decorative_emojis, f"Decorative emojis found in minimal wizard HTML: {decorative_emojis}"
 
         # Verify Steps 1-4 main wizard markup (<main id="wizard-main">...</main>) has ZERO banned jargon or <pre> dumps
         m = re.search(r'<main[^>]*id="wizard-main"[^>]*>(.*?)</main>', html, re.S)
@@ -1475,43 +1482,51 @@ def test_guided_step2_handshake_tracking_tunnel_metadata_and_dark_theme():
         assert st_after_call["chatgpt_connection"]["verified_read_tool_call"] is True
         assert st_after_call["state"] == "CHATGPT_CONNECTED"
 
-        # 4. Guided Step 2 & Dark Theme UI markers + node --check
+        # 4. Minimal Guided Step 2, Illustrated Guide Modal, Light-default / Dark-optional theme + node --check
         html = c_client.get("/setup").text
         for marker in (
             ':root[data-theme="dark"]',
-            "@media (prefers-color-scheme: dark)",
+            "let currentTheme = 'light';",
             'id="theme-toggle-btn"',
-            'id="tab-creds-new"',
-            'id="tab-creds-have"',
-            'id="s2a-card-tid"',
-            'id="s2a-card-key"',
-            'href="https://platform.openai.com/settings/organization/tunnels"',
-            'href="https://platform.openai.com/settings/organization/api-keys"',
-            "Tunnels: Read + Use",
-            "syncStep2AValidation",
+            'id="btn-open-cred-guide"',
+            'id="btn-open-plugin-guide"',
+            'id="guide-modal"',
+            'id="guide-modal-img"',
+            'id="guide-modal-action"',
+            "https://platform.openai.com/settings/organization/tunnels",
+            "https://platform.openai.com/settings/organization/api-keys",
+            "https://chatgpt.com/#settings/Connectors",
+            "https://chatgpt.com/?q=",
             'data-s2-stage="tunnel_not_running"',
             'id="s2-stopped-alert"',
             'id="s2b-tid-bar"',
             'id="s2b-tunnel-id-val"',
             'id="btn-copy-tunnel-id"',
-            'id="tab-plugin-new"',
-            'id="tab-plugin-existing"',
-            'id="s2b-guide-new"',
-            'id="s2b-guide-existing"',
-            'href="https://chatgpt.com/#settings/Connectors"',
+            'id="s2b-stage-plugin"',
+            'id="s2b-stage-prompt"',
             'id="btn-open-chatgpt-prompt"',
-            "https://chatgpt.com/?q=",
             "awaiting_plugin",
             "awaiting_tool_call",
             "manualStepView = null;",
         ):
-            assert marker in html, f"Missing Guided Step 2 marker: {marker}"
+            assert marker in html, f"Missing Minimal Guided Step 2 marker: {marker}"
 
         # Ensure #s2b-wait-box does NOT contain an infinite spinner element
-        wait_box_m = re.search(r'<div[^>]*id="s2b-wait-box"[^>]*>.*?</div>\s*</div>\s*</div>', html, re.S)
+        wait_box_m = re.search(r'<div[^>]*id="s2b-wait-box"[^>]*>.*?</div>\s*</div>', html, re.S)
         assert wait_box_m is not None
         assert "spinner" not in wait_box_m.group(0), "s2b-wait-box must NOT render an infinite spinner!"
         assert ".innerHTML" not in html
+
+        # 5. Illustrated Guide PNG asset endpoint: strict allowlist + path traversal rejected
+        ok_png = c_client.get("/setup/assets/guide-01-vi.png")
+        assert ok_png.status_code == 200
+        assert ok_png.headers.get("content-type", "").startswith("image/png")
+        assert ok_png.headers.get("x-content-type-options") == "nosniff"
+        assert ok_png.content.startswith(b"\x89PNG\r\n\x1a\n")
+        ok_png_en = c_client.get("/setup/assets/guide-04-en.png")
+        assert ok_png_en.status_code == 200
+        assert c_client.get("/setup/assets/unknown.png").status_code == 404
+        assert c_client.get("/setup/assets/..%2F..%2FREADME.md").status_code == 404
 
         node_bin = shutil.which("node")
         if node_bin:

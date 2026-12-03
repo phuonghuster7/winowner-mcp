@@ -58,6 +58,17 @@ from http_server import (  # noqa: E402
 TUNNEL_ID_REGEX = re.compile(r"^tunnel_(?:[a-z0-9]{32}|[a-z0-9]{4}_[a-z0-9]{32})$")
 SEMVER_TAG_REGEX = re.compile(r"^v(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$")
 
+_ALLOWED_GUIDE_ASSETS = frozenset({
+    "guide-01-en.png",
+    "guide-01-vi.png",
+    "guide-02-en.png",
+    "guide-02-vi.png",
+    "guide-03-en.png",
+    "guide-03-vi.png",
+    "guide-04-en.png",
+    "guide-04-vi.png",
+})
+
 FOUR_STEP_SEQUENCE = (
     "LOCAL_READY",
     "CHATGPT_CONNECTED",
@@ -654,9 +665,11 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
   <title>WinOwner Setup Center — v1.2.0</title>
   <style>
     :root {
+      color-scheme: light;
       --canvas: #f3f3f3;
       --surface: #ffffff;
       --surface-subtle: #f9fafb;
+      --surface-hover: #f3f4f6;
       --border: #e5e7eb;
       --border-input: #d1d5db;
       --border-input-hover: #9ca3af;
@@ -667,14 +680,14 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       --accent-btn-hover: #005a9e;
       --accent-soft: #eff6ff;
       --accent-soft-border: #bfdbfe;
-      --accent-halo: #dbeafe;
+      --accent-halo: rgba(0, 103, 192, 0.16);
       --text-primary: #111827;
       --text-secondary: #4b5563;
-      --text-muted: #596270;
+      --text-muted: #6b7280;
       --success-text: #166534;
       --success-icon: #15803d;
       --success-bg: #ecfdf5;
-      --success-border: #a7f3d0;
+      --success-border: #bbf7d0;
       --warn-text: #854d0e;
       --warn-icon: #b45309;
       --warn-bg: #fffbeb;
@@ -685,89 +698,52 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       --danger-bg: #fef2f2;
       --danger-border: #fecaca;
       --offline-text: #374151;
-      --offline-icon: #6b7280;
       --offline-bg: #f3f4f6;
       --offline-border: #d1d5db;
+      --shadow-card: 0 4px 20px rgba(17, 24, 39, 0.05), 0 1px 3px rgba(17, 24, 39, 0.04);
+      --shadow-modal: 0 20px 50px rgba(17, 24, 39, 0.22);
       --font: 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
       --mono: 'Cascadia Mono', 'Consolas', monospace;
     }
 
     :root[data-theme="dark"] {
       color-scheme: dark;
-      --canvas: #0f1419;
-      --surface: #171e26;
-      --surface-subtle: #1e2732;
-      --border: #2b3644;
-      --border-input: #3a4758;
-      --border-input-hover: #526278;
+      --canvas: #111418;
+      --surface: #1b1f24;
+      --surface-subtle: #232830;
+      --surface-hover: #2a303a;
+      --border: #2e3540;
+      --border-input: #3c4553;
+      --border-input-hover: #535f72;
       --accent: #60a5fa;
       --accent-hover: #93c5fd;
       --accent-active: #3b82f6;
-      --accent-btn: #0a61b5;
-      --accent-btn-hover: #09529a;
-      --accent-soft: #132a46;
-      --accent-soft-border: #264d7a;
-      --accent-halo: rgba(96, 165, 250, 0.25);
+      --accent-btn: #0a64bc;
+      --accent-btn-hover: #0854a0;
+      --accent-soft: #132840;
+      --accent-soft-border: #254b76;
+      --accent-halo: rgba(96, 165, 250, 0.22);
       --text-primary: #f3f4f6;
       --text-secondary: #cbd5e1;
       --text-muted: #94a3b8;
       --success-text: #6ee7b7;
       --success-icon: #22c55e;
-      --success-bg: #0c2c20;
-      --success-border: #1e5b42;
+      --success-bg: #0d2b1f;
+      --success-border: #1d5740;
       --warn-text: #fcd34d;
       --warn-icon: #f59e0b;
-      --warn-bg: #2f230b;
-      --warn-border: #6b4e16;
+      --warn-bg: #2c210b;
+      --warn-border: #664a16;
       --danger-text: #fca5a5;
       --danger-btn: #c42b1c;
       --danger-btn-hover: #a52216;
-      --danger-bg: #351418;
-      --danger-border: #7f2930;
+      --danger-bg: #321417;
+      --danger-border: #78272e;
       --offline-text: #cbd5e1;
-      --offline-icon: #94a3b8;
-      --offline-bg: #1e2732;
-      --offline-border: #3a4758;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      :root:not([data-theme="light"]) {
-        color-scheme: dark;
-        --canvas: #0f1419;
-        --surface: #171e26;
-        --surface-subtle: #1e2732;
-        --border: #2b3644;
-        --border-input: #3a4758;
-        --border-input-hover: #526278;
-        --accent: #60a5fa;
-        --accent-hover: #93c5fd;
-        --accent-active: #3b82f6;
-        --accent-btn: #0a61b5;
-        --accent-btn-hover: #09529a;
-        --accent-soft: #132a46;
-        --accent-soft-border: #264d7a;
-        --accent-halo: rgba(96, 165, 250, 0.25);
-        --text-primary: #f3f4f6;
-        --text-secondary: #cbd5e1;
-        --text-muted: #94a3b8;
-        --success-text: #6ee7b7;
-        --success-icon: #22c55e;
-        --success-bg: #0c2c20;
-        --success-border: #1e5b42;
-        --warn-text: #fcd34d;
-        --warn-icon: #f59e0b;
-        --warn-bg: #2f230b;
-        --warn-border: #6b4e16;
-        --danger-text: #fca5a5;
-        --danger-btn: #c42b1c;
-        --danger-btn-hover: #a52216;
-        --danger-bg: #351418;
-        --danger-border: #7f2930;
-        --offline-text: #cbd5e1;
-        --offline-icon: #94a3b8;
-        --offline-bg: #1e2732;
-        --offline-border: #3a4758;
-      }
+      --offline-bg: #232830;
+      --offline-border: #3c4553;
+      --shadow-card: 0 8px 28px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.24);
+      --shadow-modal: 0 24px 60px rgba(0, 0, 0, 0.55);
     }
 
     * { box-sizing: border-box; }
@@ -779,13 +755,15 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       font-size: 14px;
       line-height: 1.5;
       min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
     }
 
     :focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
     }
-
     .hidden { display: none !important; }
     .sr-only {
       position: absolute;
@@ -799,15 +777,28 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       border: 0;
     }
 
-    /* Top Bar (56px, Fluent Light) */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    @keyframes fluentSpin { to { transform: rotate(360deg); } }
+    @keyframes fluentSlide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(350%); }
+    }
+
+    /* Compact Minimal Header (52px) */
     header[role="banner"] {
-      height: 56px;
+      height: 52px;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 24px;
+      padding: 0 20px;
       position: sticky;
       top: 0;
       z-index: 30;
@@ -816,120 +807,70 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       display: flex;
       align-items: center;
       gap: 10px;
-      min-width: 0;
     }
     .brand-name {
       font-size: 15px;
       font-weight: 600;
       color: var(--text-primary);
-      letter-spacing: -0.01em;
+      letter-spacing: -0.015em;
     }
-    .brand-ver {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--text-muted);
-      background: var(--surface-subtle);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 1px 7px;
-    }
-    .topbar-controls {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .lang-toggle {
+    .btn-icon-top {
       display: inline-flex;
       align-items: center;
-      background: var(--canvas);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 2px;
-      height: 34px;
-      cursor: pointer;
-      font-family: var(--font);
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-secondary);
-      gap: 2px;
-    }
-    .lang-seg {
-      padding: 4px 8px;
-      border-radius: 4px;
-      line-height: 1.2;
-      transition: background 0.12s, color 0.12s;
-    }
-    .lang-seg.active {
-      background: var(--surface);
-      color: var(--text-primary);
-      box-shadow: 0 1px 2px rgba(17,24,39,0.08);
-    }
-    .btn-ghost-top {
-      display: inline-flex;
-      align-items: center;
+      justify-content: center;
       gap: 6px;
       height: 34px;
       padding: 0 10px;
       border: 1px solid transparent;
-      border-radius: 6px;
+      border-radius: 8px;
       background: transparent;
       color: var(--text-secondary);
       font-family: var(--font);
       font-size: 13px;
       font-weight: 500;
       cursor: pointer;
-      transition: background 0.12s, color 0.12s;
     }
-    .btn-ghost-top:hover {
-      background: var(--canvas);
+    .btn-icon-top:hover {
+      background: var(--surface-hover);
       color: var(--text-primary);
     }
 
-    /* Indeterminate Progress Bar */
     .top-progress-wrap {
-      height: 3px;
+      height: 2px;
       width: 100%;
-      background: transparent;
+      background: var(--accent-halo);
       overflow: hidden;
       position: fixed;
-      top: 56px;
+      top: 52px;
       left: 0;
       z-index: 35;
     }
     .top-progress-bar {
+      width: 32%;
       height: 100%;
-      width: 38%;
       background: var(--accent);
-      border-radius: 2px;
       animation: fluentSlide 1.3s ease-in-out infinite;
     }
-    @keyframes fluentSlide {
-      0% { transform: translateX(-110%); }
-      100% { transform: translateX(360%); }
-    }
-    @keyframes fluentSpin {
-      to { transform: rotate(360deg); }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .top-progress-bar, .spinner { animation: none !important; }
-    }
 
-    /* Main Wizard Shell (fits 1280x720 above the fold) */
+    /* Centered Minimal Wizard Column (500px panel inside 532px shell) */
     .wizard-shell {
-      max-width: 560px;
       width: 100%;
+      max-width: 532px;
       margin: 0 auto;
-      padding: 18px 16px 22px;
+      padding: 14px 16px 10px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
     }
 
-    /* Horizontal 4-Step Stepper */
-    nav.stepper {
+    /* 4-Step Progress Bar */
+    .stepper {
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
-      margin: 0 auto 14px;
-      padding: 2px 4px;
-      position: relative;
+      margin-bottom: 14px;
+      padding: 0 4px;
     }
     .step-item {
       display: flex;
@@ -948,16 +889,14 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
     .step-item:not(:last-child)::after {
       content: '';
       position: absolute;
-      top: 12px;
+      top: 11px;
       left: calc(50% + 14px);
       right: calc(-50% + 14px);
       height: 2px;
       background: var(--border);
       z-index: 0;
     }
-    .step-item.done:not(:last-child)::after {
-      background: var(--success-icon);
-    }
+    .step-item.done:not(:last-child)::after { background: var(--success-icon); }
     .step-node {
       width: 24px;
       height: 24px;
@@ -972,7 +911,6 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       background: var(--surface);
       border: 1.5px solid var(--border-input);
       color: var(--text-muted);
-      transition: all 0.15s;
     }
     .step-item.done .step-node {
       background: var(--success-icon);
@@ -980,8 +918,8 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       color: #ffffff;
     }
     .step-item.active .step-node {
-      background: var(--accent);
-      border-color: var(--accent);
+      background: var(--accent-btn);
+      border-color: var(--accent-btn);
       color: #ffffff;
       box-shadow: 0 0 0 3px var(--accent-halo);
     }
@@ -997,29 +935,21 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       color: var(--text-muted);
       line-height: 1.2;
     }
-    .step-item.active .step-label {
-      color: var(--accent);
-      font-weight: 600;
-    }
-    .step-item.done .step-label {
-      color: var(--text-primary);
-    }
-    .step-item.error .step-label {
-      color: var(--danger-text);
-      font-weight: 600;
-    }
+    .step-item.active .step-label { color: var(--accent); font-weight: 600; }
+    .step-item.done .step-label { color: var(--text-primary); }
+    .step-item.error .step-label { color: var(--danger-text); font-weight: 600; }
 
-    /* Centered Fluent Wizard Card */
+    /* Single Centered Panel (500px, 16px radius, generous whitespace) */
     .wizard-card {
+      width: 100%;
+      max-width: 500px;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
+      border-radius: 16px;
       padding: 24px 28px;
-      box-shadow: 0 2px 8px rgba(17, 24, 39, 0.06), 0 1px 2px rgba(17, 24, 39, 0.04);
+      box-shadow: var(--shadow-card);
     }
-    .card-header {
-      margin-bottom: 16px;
-    }
+    .card-header { margin-bottom: 16px; }
     .card-header-row {
       display: flex;
       align-items: center;
@@ -1027,11 +957,11 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
     }
     h1.step-title {
       margin: 0;
-      font-size: 22px;
+      font-size: 21px;
       font-weight: 600;
       line-height: 1.3;
       color: var(--text-primary);
-      letter-spacing: -0.01em;
+      letter-spacing: -0.015em;
     }
     p.step-subtitle {
       margin: 6px 0 0;
@@ -1040,11 +970,11 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       line-height: 1.45;
     }
 
-    /* State Alert Banners (All 9 states) */
+    /* Callouts (Flat, SVG Icons Only) */
     .callout {
-      border-radius: 8px;
-      padding: 12px 14px;
-      margin-bottom: 14px;
+      border-radius: 10px;
+      padding: 11px 14px;
+      margin-bottom: 16px;
       border: 1px solid var(--border);
       display: flex;
       align-items: flex-start;
@@ -1061,88 +991,56 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       justify-content: center;
     }
     .callout-body { flex: 1; min-width: 0; }
-    .callout-title { font-weight: 600; margin: 0 0 2px; }
-    .callout-desc { margin: 0; font-size: 13px; }
+    .callout-title { font-weight: 600; margin: 0; line-height: 1.4; }
+    .callout-desc { margin: 2px 0 0; font-size: 13px; color: inherit; opacity: 0.9; }
     .callout-actions { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
 
-    .callout.info {
-      background: var(--accent-soft);
-      border-color: var(--accent-soft-border);
-      color: var(--accent-hover);
-    }
-    .callout.success {
-      background: var(--success-bg);
-      border-color: var(--success-border);
-      color: var(--success-text);
-    }
-    .callout.warn {
-      background: var(--warn-bg);
-      border-color: var(--warn-border);
-      color: var(--warn-text);
-    }
-    .callout.danger {
-      background: var(--danger-bg);
-      border-color: var(--danger-border);
-      color: var(--danger-text);
-    }
-    .callout.critical {
-      background: var(--danger-bg);
-      border: 2px solid var(--danger-btn);
-      color: var(--danger-text);
-    }
-    .callout.offline {
-      background: var(--offline-bg);
-      border-color: var(--offline-border);
-      color: var(--offline-text);
-    }
+    .callout.info { background: var(--accent-soft); border-color: var(--accent-soft-border); color: var(--accent-hover); }
+    .callout.success { background: var(--success-bg); border-color: var(--success-border); color: var(--success-text); }
+    .callout.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
+    .callout.danger { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text); }
+    .callout.critical { background: var(--danger-bg); border: 1.5px solid var(--danger-btn); color: var(--danger-text); }
+    .callout.offline { background: var(--offline-bg); border-color: var(--offline-border); color: var(--offline-text); }
 
-    /* Spinner */
+    /* Spinner (strictly for brief active loading/submitting only, never infinite idle wait) */
     .spinner {
-      width: 20px;
-      height: 20px;
-      border: 2.5px solid var(--accent-halo);
+      width: 18px;
+      height: 18px;
+      border: 2px solid var(--accent-halo);
       border-top-color: var(--accent);
       border-radius: 999px;
       display: inline-block;
       animation: fluentSpin 0.8s linear infinite;
       flex-shrink: 0;
     }
-    .spinner.lg { width: 28px; height: 28px; border-width: 3px; }
+    .spinner.lg { width: 26px; height: 26px; border-width: 2.5px; }
     .loading-panel {
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 12px;
-      padding: 40px 16px;
+      padding: 40px 12px;
       text-align: center;
       color: var(--text-secondary);
     }
 
-    /* Step 1 Check Rows */
+    /* Flat Check List (Step 1) */
     .check-list {
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: var(--surface-subtle);
-      overflow: hidden;
-      margin-bottom: 16px;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 18px;
     }
     .check-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 11px 14px;
+      padding: 11px 2px;
       border-bottom: 1px solid var(--border);
       font-size: 14px;
     }
     .check-row:last-child { border-bottom: 0; }
-    .check-row-left {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 500;
-      color: var(--text-primary);
-    }
+    .check-row-left { font-weight: 500; color: var(--text-primary); }
     .check-badge {
       font-size: 12px;
       font-weight: 600;
@@ -1154,45 +1052,32 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
     .check-badge.wait { background: var(--accent-soft); color: var(--accent-hover); border: 1px solid var(--accent-soft-border); }
 
     /* Form Controls */
-    .field-group { margin-bottom: 12px; }
-    label.field-label {
+    .field-group { margin-bottom: 14px; }
+    label.field-label, span.field-label {
       display: block;
       font-size: 13px;
       font-weight: 600;
       color: var(--text-primary);
-      margin-bottom: 4px;
+      margin-bottom: 6px;
     }
-    .field-hint {
-      font-size: 12px;
-      color: var(--text-muted);
-      margin-top: 3px;
-    }
-    .input-wrap {
-      position: relative;
-      display: flex;
-      align-items: center;
-    }
+    .input-wrap { position: relative; display: flex; align-items: center; }
     input[type="text"], input[type="password"], select {
       width: 100%;
-      height: 38px;
+      height: 40px;
       padding: 0 12px;
       border: 1px solid var(--border-input);
-      border-radius: 6px;
+      border-radius: 8px;
       background: var(--surface);
       color: var(--text-primary);
       font-family: var(--font);
       font-size: 14px;
-      transition: border-color 0.12s, box-shadow 0.12s;
     }
-    input.mono-input {
-      font-family: var(--mono);
-      font-size: 13px;
-    }
+    input.mono-input { font-family: var(--mono); font-size: 13px; }
     input:hover, select:hover { border-color: var(--border-input-hover); }
     input:focus, select:focus {
       outline: none;
       border-color: var(--accent);
-      box-shadow: 0 0 0 2px var(--accent-halo);
+      box-shadow: 0 0 0 3px var(--accent-halo);
     }
     input:disabled, select:disabled {
       background: var(--surface-subtle);
@@ -1205,101 +1090,52 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       height: 28px;
       padding: 0 8px;
       border: 0;
-      border-radius: 4px;
+      border-radius: 6px;
       background: transparent;
       color: var(--text-secondary);
+      font-family: var(--font);
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
     }
-    .input-eye-btn:hover { background: var(--canvas); color: var(--text-primary); }
-    input.has-eye { padding-right: 68px; }
+    .input-eye-btn:hover { background: var(--surface-hover); color: var(--text-primary); }
+    input.has-eye { padding-right: 64px; }
 
-    /* Clean 2-Choice Mode Selector */
-    .mode-choices {
+    /* Quiet Inline Access Mode Selector */
+    .mode-inline {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
-      margin-bottom: 12px;
+      margin-bottom: 18px;
     }
-    .mode-card {
+    .mode-opt {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       gap: 8px;
-      padding: 9px 10px;
-      border: 1px solid var(--border-input);
-      border-radius: 8px;
-      background: var(--surface);
-      cursor: pointer;
-      transition: border-color 0.12s, background 0.12s;
-    }
-    .mode-card:hover { border-color: var(--border-input-hover); }
-    .mode-card.selected {
-      border-color: var(--accent);
-      background: var(--accent-soft);
-    }
-    .mode-card input[type="radio"] {
-      width: 15px;
-      height: 15px;
-      margin: 2px 0 0;
-      accent-color: var(--accent);
-      flex-shrink: 0;
-    }
-    .mode-card-title {
-      font-size: 12.5px;
-      font-weight: 600;
-      color: var(--text-primary);
-      line-height: 1.3;
-    }
-    .mode-card-desc {
-      font-size: 11.5px;
-      color: var(--text-secondary);
-      line-height: 1.3;
-      margin-top: 2px;
-    }
-
-    /* Collapsible Guide & Error Details */
-    details.fluent-details {
-      margin-bottom: 12px;
+      padding: 9px 11px;
       border: 1px solid var(--border);
       border-radius: 8px;
       background: var(--surface-subtle);
-      padding: 8px 12px;
-      font-size: 13px;
-    }
-    details.fluent-details summary {
       cursor: pointer;
-      font-weight: 600;
-      color: var(--accent);
-      list-style: none;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    details.fluent-details summary::-webkit-details-marker { display: none; }
-    details.fluent-details ol {
-      margin: 8px 0 2px;
-      padding-left: 18px;
+      font-size: 12.5px;
+      font-weight: 500;
       color: var(--text-secondary);
     }
-    details.fluent-details li { margin-bottom: 4px; }
-    .details-error-text {
-      margin: 8px 0 0;
-      font-family: var(--mono);
-      font-size: 12px;
-      color: var(--danger-text);
-      white-space: pre-wrap;
-      word-break: break-word;
+    .mode-opt.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+    .mode-opt input[type="radio"] {
+      width: 14px;
+      height: 14px;
+      margin: 0;
+      accent-color: var(--accent-btn);
+      flex-shrink: 0;
     }
 
-    /* Buttons */
-    .btn-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-top: 14px;
-      flex-wrap: wrap;
-    }
+    /* Buttons (One Primary Action Per Screen) */
     .btn {
       display: inline-flex;
       align-items: center;
@@ -1307,7 +1143,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       gap: 8px;
       min-height: 40px;
       padding: 0 16px;
-      border-radius: 6px;
+      border-radius: 8px;
       font-family: var(--font);
       font-size: 14px;
       font-weight: 600;
@@ -1316,16 +1152,19 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       border: 1px solid var(--border-input);
       background: var(--surface);
       color: var(--text-primary);
-      transition: border-color 0.12s;
     }
-    .btn:hover:not(:disabled) { background: var(--surface-subtle); border-color: var(--border-input-hover); }
-    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-input-hover); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-primary {
       background: var(--accent-btn);
       border-color: var(--accent-btn);
       color: #ffffff;
     }
-    .btn-primary:hover:not(:disabled) { background: var(--accent-btn-hover); border-color: var(--accent-btn-hover); color: #ffffff; }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-btn-hover);
+      border-color: var(--accent-btn-hover);
+      color: #ffffff;
+    }
     .btn-primary:active:not(:disabled) { background: var(--accent-active); border-color: var(--accent-active); }
     .btn-danger {
       background: var(--danger-btn);
@@ -1343,16 +1182,21 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       border: 0;
       background: transparent;
       color: var(--accent);
-      padding: 4px 6px;
-      min-height: 32px;
+      padding: 4px 8px;
+      min-height: 30px;
       font-size: 13px;
       font-weight: 600;
     }
     .btn-link:hover:not(:disabled) { background: var(--accent-soft); }
     .btn-sm { min-height: 32px; padding: 0 11px; font-size: 12.5px; }
-    .btn-full { width: 100%; }
+    .btn-full { width: 100%; min-height: 42px; }
 
-    /* Pills & Badges */
+    .secondary-link-row {
+      margin-top: 12px;
+      text-align: center;
+    }
+
+    /* Pills & Clean Rows */
     .pill {
       display: inline-flex;
       align-items: center;
@@ -1370,32 +1214,65 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
     .pill.amber { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn-text); }
     .pill.red { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text); }
     .pill.neutral { background: var(--offline-bg); border-color: var(--offline-border); color: var(--offline-text); }
-    .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 999px;
-      background: currentColor;
-      display: inline-block;
-    }
+    .dot { width: 7px; height: 7px; border-radius: 999px; background: currentColor; display: inline-block; }
 
-    /* Step 2B Prompt Box & Step 4 Examples */
-    .subtle-box {
-      background: var(--surface-subtle);
+    /* Step 2B Flat Rows */
+    .status-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .copy-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px 14px;
-      margin-bottom: 12px;
+      border-radius: 10px;
+      background: var(--surface-subtle);
+      margin-bottom: 16px;
+    }
+    .copy-strip-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+    .copy-strip-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .copy-strip-code {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .step2b-lead {
+      margin: 0 0 14px;
+      font-size: 14px;
+      color: var(--text-primary);
+      line-height: 1.5;
     }
     .prompt-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 8px 10px;
+      padding: 10px 12px;
       border: 1px solid var(--border);
-      border-radius: 6px;
-      background: var(--surface);
-      margin-top: 6px;
+      border-radius: 10px;
+      background: var(--surface-subtle);
+      margin-bottom: 14px;
     }
     .prompt-text {
       font-size: 13px;
@@ -1403,220 +1280,45 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       flex: 1;
       min-width: 0;
     }
-
-    /* Guided Step 2 Connection Sub-Wizard */
-    .tid-bar {
+    .quiet-status-bar {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 8px 12px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: var(--surface-subtle);
-      margin-bottom: 12px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
       flex-wrap: wrap;
     }
-    .tid-meta {
-      display: flex;
+    .quiet-status-left {
+      display: inline-flex;
       align-items: center;
       gap: 8px;
       min-width: 0;
-      flex: 1;
     }
-    .tid-label {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-muted);
-      white-space: nowrap;
-    }
-    .tid-code {
-      font-family: var(--mono);
-      font-size: 12.5px;
-      color: var(--text-primary);
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 5px;
-      padding: 2px 8px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      max-width: 100%;
-    }
-    .guided-step-card {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px 14px;
-      background: var(--surface-subtle);
-      margin-bottom: 10px;
-      transition: border-color 0.15s, opacity 0.15s;
-    }
-    .guided-step-card.active {
-      border-color: var(--accent);
-      background: var(--surface);
-      box-shadow: 0 0 0 2px var(--accent-halo);
-    }
-    .guided-step-card.done {
-      border-color: var(--success-border);
-      background: var(--success-bg);
-    }
-    .guided-step-card.upcoming {
-      opacity: 0.78;
-    }
-    .guided-step-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 6px;
-      flex-wrap: wrap;
-    }
-    .guided-step-title {
-      font-size: 13.5px;
-      font-weight: 600;
-      color: var(--text-primary);
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .substep-dot {
-      width: 20px;
-      height: 20px;
+    .live-dot {
+      width: 8px;
+      height: 8px;
       border-radius: 999px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 11px;
-      font-weight: 700;
-      background: var(--surface);
-      border: 1.5px solid var(--border-input);
-      color: var(--text-secondary);
+      background: var(--accent);
       flex-shrink: 0;
     }
-    .guided-step-card.active .substep-dot {
-      background: var(--accent-btn);
-      border-color: var(--accent-btn);
-      color: #ffffff;
-    }
-    .guided-step-card.done .substep-dot {
-      background: var(--success-icon);
-      border-color: var(--success-icon);
-      color: #ffffff;
-    }
-    .seg-tabs {
-      display: inline-flex;
-      background: var(--canvas);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 2px;
-      gap: 2px;
-      margin: 4px 0 8px;
-    }
-    .seg-tab {
-      border: 0;
-      background: transparent;
-      color: var(--text-secondary);
-      font-family: var(--font);
-      font-size: 12px;
-      font-weight: 600;
-      padding: 4px 10px;
-      border-radius: 4px;
-      cursor: pointer;
-    }
-    .seg-tab.active {
-      background: var(--surface);
-      color: var(--text-primary);
-      box-shadow: 0 1px 2px rgba(17, 24, 39, 0.12);
-    }
-    .ui-guide-list {
-      margin: 4px 0 10px;
-      padding-left: 18px;
-      font-size: 12.5px;
-      color: var(--text-secondary);
-      line-height: 1.5;
-    }
-    .ui-guide-list li { margin-bottom: 3px; }
-    .guide-kbd {
-      display: inline-block;
-      font-size: 11.5px;
-      font-weight: 600;
-      padding: 0 6px;
-      border-radius: 4px;
-      background: var(--surface);
-      border: 1px solid var(--border-input);
-      color: var(--text-primary);
-    }
-    .theme-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      height: 34px;
-      padding: 0 10px;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      background: var(--canvas);
-      color: var(--text-secondary);
-      font-family: var(--font);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .theme-btn:hover { background: var(--surface-subtle); color: var(--text-primary); }
+    .live-dot.ok { background: var(--success-icon); }
 
-    /* Visual UI Breadcrumb Chips (for First-Time OpenAI Setup & ChatGPT Connector Guide) */
-    .ui-path {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 5px;
-      margin: 6px 0 8px;
-      font-size: 11.5px;
-      line-height: 1.35;
-    }
-    .ui-chip {
-      display: inline-flex;
-      align-items: center;
-      padding: 2px 8px;
-      border-radius: 5px;
-      background: var(--surface);
-      border: 1px solid var(--border-input);
-      color: var(--text-primary);
-      font-weight: 600;
-      font-size: 11.5px;
-    }
-    .ui-chip.emph {
-      background: var(--accent-soft);
-      border-color: var(--accent-soft-border);
-      color: var(--accent-hover);
-    }
-    .ui-arrow {
-      color: var(--text-muted);
-      font-weight: 600;
-      user-select: none;
-    }
-    .card-link-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    /* Step 3 Consent Summary */
-    .consent-card {
-      background: var(--surface-subtle);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px 16px;
-      margin-bottom: 12px;
+    /* Step 3 Consent Block */
+    .consent-block {
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 0;
+      margin-bottom: 16px;
     }
     .consent-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--border);
       margin-bottom: 10px;
     }
     .code-badge {
@@ -1637,50 +1339,177 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       font-size: 13px;
     }
     .consent-list li { margin-bottom: 4px; }
-    .chip-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 6px;
-    }
+    .chip-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; max-width: 100%; }
     .chip {
       font-size: 12px;
       padding: 2px 8px;
       border-radius: 999px;
-      background: var(--surface);
+      background: var(--surface-subtle);
       border: 1px solid var(--border);
       color: var(--text-secondary);
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      display: inline-block;
     }
 
-    /* Step 4 Truth Strip & Safety Footer */
+    /* Step 4 Summary & Safety Footer */
     .truth-strip {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
       flex-wrap: wrap;
-      background: var(--surface-subtle);
+      padding: 11px 14px;
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px 14px;
-      margin-bottom: 14px;
+      border-radius: 10px;
+      background: var(--surface-subtle);
+      margin-bottom: 16px;
     }
-    .truth-item {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 13px;
-      color: var(--text-secondary);
-    }
+    .truth-item { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); }
     .examples-heading {
       font-size: 12.5px;
       font-weight: 600;
-      color: var(--text-secondary);
-      margin: 14px 0 6px;
+      color: var(--text-muted);
+      margin: 16px 0 8px;
     }
     .safety-footer {
-      margin-top: 14px;
+      margin-top: 16px;
       padding-top: 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Error Details Disclosure */
+    details.fluent-details {
+      margin-bottom: 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-subtle);
+      padding: 8px 12px;
+      font-size: 12.5px;
+    }
+    details.fluent-details summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--accent);
+      list-style: none;
+    }
+    details.fluent-details summary::-webkit-details-marker { display: none; }
+    .details-error-text {
+      margin-top: 8px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--danger-text);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Minimal Footer (Version, Language, Theme) */
+    footer.wizard-footer {
+      width: 100%;
+      max-width: 500px;
+      margin: 0 auto;
+      padding: 8px 16px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+      gap: 10px;
+    }
+    .footer-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .footer-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 28px;
+      padding: 0 9px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: var(--text-secondary);
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .footer-btn:hover { background: var(--surface-hover); color: var(--text-primary); }
+    .lang-seg { opacity: 0.55; }
+    .lang-seg.active { opacity: 1; color: var(--text-primary); }
+
+    /* Illustrated Step-by-Step Guide Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 24, 39, 0.52);
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-panel {
+      width: 640px;
+      max-width: 100%;
+      max-height: 92vh;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow-modal);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .modal-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    .modal-body {
+      padding: 16px 20px;
+      overflow-y: auto;
+    }
+    .guide-img-wrap {
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #14121d;
+      margin-bottom: 12px;
+    }
+    .guide-img-wrap img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 360px;
+      object-fit: contain;
+    }
+    .guide-caption {
+      margin: 0 0 12px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+    .modal-footer {
+      padding: 12px 20px;
       border-top: 1px solid var(--border);
       display: flex;
       align-items: center;
@@ -1688,23 +1517,25 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       gap: 10px;
       flex-wrap: wrap;
     }
+    .guide-nav-group { display: inline-flex; align-items: center; gap: 8px; }
+    .guide-counter { font-size: 12.5px; font-weight: 600; color: var(--text-muted); }
 
-    /* Phase D Slide-Over Advanced Settings Drawer */
+    /* Slide-Over Advanced Settings Drawer */
     .drawer-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(17, 24, 39, 0.42);
+      background: rgba(17, 24, 39, 0.45);
       z-index: 60;
       display: flex;
       justify-content: flex-end;
     }
     .drawer-panel {
-      width: 480px;
+      width: 460px;
       max-width: 94vw;
       height: 100vh;
       background: var(--surface);
       border-left: 1px solid var(--border);
-      box-shadow: -4px 0 24px rgba(17, 24, 39, 0.14);
+      box-shadow: -4px 0 24px rgba(17, 24, 39, 0.16);
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -1715,19 +1546,9 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       display: flex;
       align-items: center;
       justify-content: space-between;
-      flex-shrink: 0;
     }
-    .drawer-title {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 600;
-      color: var(--text-primary);
-    }
-    .drawer-body {
-      padding: 16px 20px 24px;
-      overflow-y: auto;
-      flex: 1;
-    }
+    .drawer-title { margin: 0; font-size: 16px; font-weight: 600; color: var(--text-primary); }
+    .drawer-body { padding: 16px 20px 24px; overflow-y: auto; flex: 1; }
     .adv-section {
       margin-bottom: 18px;
       padding-bottom: 16px;
@@ -1743,51 +1564,38 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       align-items: center;
       justify-content: space-between;
     }
-    table.adv-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 12.5px;
-    }
+    table.adv-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     table.adv-table th, table.adv-table td {
       text-align: left;
       padding: 7px 8px;
       border-bottom: 1px solid var(--border);
       vertical-align: middle;
     }
-    table.adv-table th {
-      color: var(--text-muted);
-      font-weight: 600;
-      font-size: 11.5px;
-    }
+    table.adv-table th { color: var(--text-muted); font-weight: 600; font-size: 11.5px; }
     .adv-logs {
       background: var(--surface-subtle);
       border: 1px solid var(--border);
-      border-radius: 6px;
+      border-radius: 8px;
       padding: 10px;
       font-family: var(--mono);
       font-size: 11.5px;
       line-height: 1.45;
       color: var(--text-secondary);
-      max-height: 180px;
+      max-height: 170px;
       overflow: auto;
       white-space: pre-wrap;
       word-break: break-word;
     }
-    .adv-action-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 8px;
-    }
+    .adv-action-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
     .danger-zone {
       margin-top: 12px;
       padding: 12px;
       border: 1px solid var(--danger-border);
-      border-radius: 8px;
+      border-radius: 10px;
       background: var(--danger-bg);
     }
 
-    /* Fallback Login Overlay (Fluent Light) */
+    /* Fallback Login Overlay */
     #login-overlay {
       position: fixed;
       inset: 0;
@@ -1803,26 +1611,21 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       max-width: 100%;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 24px 26px;
-      box-shadow: 0 12px 32px rgba(17, 24, 39, 0.16);
+      border-radius: 16px;
+      padding: 24px 28px;
+      box-shadow: var(--shadow-modal);
     }
-    .login-box h2 {
-      margin: 0 0 8px;
-      font-size: 18px;
-      font-weight: 600;
-      color: var(--text-primary);
-    }
+    .login-box h2 { margin: 0 0 8px; font-size: 18px; font-weight: 600; color: var(--text-primary); }
 
-    @media (max-width: 560px) {
-      .wizard-card { padding: 20px 18px; }
-      .mode-choices { grid-template-columns: 1fr; }
+    @media (max-width: 540px) {
+      .wizard-card { padding: 22px 20px; }
+      .mode-inline { grid-template-columns: 1fr; }
       header[role="banner"] { padding: 0 14px; }
     }
   </style>
 </head>
 <body>
-  <!-- Fallback Local Owner Sign-In Overlay (Hidden by default; Open-SetupCenter.cmd handles automatic handoff) -->
+  <!-- Fallback Local Owner Sign-In Overlay -->
   <div id="login-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="login-title">
     <div class="login-box">
       <h2 id="login-title">WinOwner Setup Center — Đăng nhập chủ máy</h2>
@@ -1838,7 +1641,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- Top Bar (56px, low visual weight) -->
+  <!-- Minimal Header: Logo + WinOwner + Settings -->
   <header role="banner" aria-label="WinOwner Setup Center">
     <div class="brand-group">
       <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -1846,26 +1649,16 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         <path d="M12 4.5L6.5 7V11.6C6.5 15.1 8.85 18.25 12 19.3C15.15 18.25 17.5 15.1 17.5 11.6V7L12 4.5Z" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linejoin="round"></path>
         <circle cx="12" cy="11.5" r="2.1" fill="#ffffff"></circle>
       </svg>
-      <span class="brand-name" id="brand-wordmark">WinOwner MCP</span>
-      <span class="brand-ver" id="brand-ver-tag">v1.2</span>
+      <span class="brand-name" id="brand-wordmark">WinOwner</span>
       <span class="sr-only" id="hdr-title">Trung tâm Thiết lập WinOwner</span>
     </div>
-    <div class="topbar-controls">
-      <button type="button" class="theme-btn" id="theme-toggle-btn" aria-label="Toggle Light or Dark theme">
-        <span id="theme-toggle-lbl">Tối</span>
-      </button>
-      <button type="button" class="lang-toggle" id="lang-toggle-btn" aria-label="Switch language VI or EN">
-        <span class="lang-seg active" id="lang-seg-vi">VI</span>
-        <span class="lang-seg" id="lang-seg-en">EN</span>
-      </button>
-      <button type="button" class="btn-ghost-top" id="btn-advanced-settings" aria-haspopup="dialog" aria-controls="advanced-drawer">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-          <circle cx="12" cy="12" r="3"></circle>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-        </svg>
-        <span id="lbl-advanced-btn">Cài đặt nâng cao</span>
-      </button>
-    </div>
+    <button type="button" class="btn-icon-top" id="btn-advanced-settings" aria-haspopup="dialog" aria-controls="advanced-drawer" aria-label="Advanced Settings">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+      <span id="lbl-advanced-btn">Cài đặt nâng cao</span>
+    </button>
   </header>
 
   <div class="top-progress-wrap hidden" id="top-progress-wrap" aria-hidden="true">
@@ -1877,7 +1670,6 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
     <nav class="stepper" id="stepper-container" aria-label="Onboarding steps"></nav>
 
     <main class="wizard-card" id="wizard-main" data-ui-state="loading">
-      <!-- Dynamic Lifecycle Banner (emergency_stopped / revoked / expired / offline / reconnecting) -->
       <div id="state-alert-banner" class="hidden"></div>
 
       <!-- Initial Loading View -->
@@ -1911,7 +1703,9 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         </div>
 
         <div id="s1-ready-banner" class="callout success hidden" aria-live="polite">
-          <span class="callout-icon" aria-hidden="true">✓</span>
+          <span class="callout-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"></path></svg>
+          </span>
           <div class="callout-body">
             <div class="callout-title" id="s1-ready-text">Máy tính đã sẵn sàng</div>
           </div>
@@ -1922,19 +1716,17 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
           <div class="details-error-text" id="s1-error-detail-text"></div>
         </details>
 
-        <div class="btn-row">
-          <button type="button" class="btn btn-primary" id="btn-s1-primary">Tiếp tục</button>
-        </div>
+        <button type="button" class="btn btn-primary btn-full" id="btn-s1-primary">Tiếp tục</button>
       </section>
 
-      <!-- STEP 2: KẾT NỐI CHATGPT / CONNECT -->
+      <!-- STEP 2: KẾT NỐI / CONNECT -->
       <section id="step-view-2" class="hidden" data-s2-stage="tunnel_not_running">
         <div class="card-header">
           <h1 class="step-title" id="s2-title">Kết nối máy tính với ChatGPT</h1>
-          <p class="step-subtitle" id="s2-subtitle">Nhập thông tin đường truyền riêng để máy tính kết nối an toàn với ChatGPT.</p>
+          <p class="step-subtitle" id="s2-subtitle">Nhập mã kết nối riêng để ChatGPT truy cập máy tính này an toàn.</p>
         </div>
 
-        <!-- Sub-phase 2A: Tunnel chưa chạy / nhập thông tin -->
+        <!-- Sub-phase 2A: Minimal Credential Form (No nested cards, no chip wall) -->
         <div id="s2-form-pane">
           <div id="s2-connecting-banner" class="callout info hidden" aria-live="polite">
             <span class="spinner" aria-hidden="true"></span>
@@ -1944,15 +1736,19 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
           </div>
 
           <div id="s2-stopped-alert" class="callout warn hidden" role="status">
-            <span class="callout-icon" aria-hidden="true">!</span>
+            <span class="callout-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+            </span>
             <div class="callout-body">
               <div class="callout-title" id="s2-stopped-title">Đường truyền đã lưu nhưng hiện đang dừng.</div>
-              <p class="callout-desc" id="s2-stopped-desc">Hãy kiểm tra tác vụ nền WinOwnerTunnel hoặc nhập lại API Key để khởi chạy lại đường truyền.</p>
+              <p class="callout-desc" id="s2-stopped-desc">Nhập lại API Key bên dưới để khởi động lại đường truyền.</p>
             </div>
           </div>
 
           <div id="s2-error-alert" class="callout danger hidden" role="alert">
-            <span class="callout-icon" aria-hidden="true">✕</span>
+            <span class="callout-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+            </span>
             <div class="callout-body">
               <div class="callout-title" id="s2-error-title">Chưa thể kết nối. Vui lòng thử lại.</div>
               <p class="callout-desc" id="s2-error-hint"></p>
@@ -1965,223 +1761,139 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
           </details>
 
           <form id="connect-form" novalidate>
-            <div class="seg-tabs" role="tablist" aria-label="Credential readiness" style="margin:0 0 10px;">
-              <button type="button" role="tab" aria-selected="true" class="seg-tab active" id="tab-creds-new">Chưa có mã (Hướng dẫn từng bước)</button>
-              <button type="button" role="tab" aria-selected="false" class="seg-tab" id="tab-creds-have">Tôi đã có sẵn mã</button>
-            </div>
-
-            <!-- Guided Card 1: Tunnel ID -->
-            <div class="guided-step-card active" id="s2a-card-tid">
-              <div class="card-link-row">
-                <label class="guided-step-title" for="input-tunnel-id" style="cursor:pointer;">
-                  <span class="substep-dot" id="s2a-dot-1">1</span>
-                  <span id="lbl-tunnel-id">Lấy mã Tunnel ID (1 phút)</span>
-                </label>
-                <a href="https://platform.openai.com/settings/organization/tunnels" target="_blank" rel="noopener noreferrer" class="btn btn-sm" id="lnk-openai-tunnels">Mở OpenAI Tunnels ↗</a>
-              </div>
-              <div class="ui-path" id="s2a-path-tid" aria-label="OpenAI Tunnels steps">
-                <span class="ui-chip emph" id="chip-tid-1">Create tunnel</span>
-                <span class="ui-arrow" aria-hidden="true">→</span>
-                <span class="ui-chip" id="chip-tid-2">Đặt tên &amp; chọn Workspace</span>
-                <span class="ui-arrow" aria-hidden="true">→</span>
-                <span class="ui-chip emph" id="chip-tid-3">Sao chép tunnel_...</span>
-              </div>
+            <div class="field-group">
+              <label class="field-label" for="input-tunnel-id" id="lbl-tunnel-id">Tunnel ID</label>
               <input type="text" id="input-tunnel-id" class="mono-input" placeholder="tunnel_..." autocomplete="off" spellcheck="false" />
-              <div class="field-hint" id="hint-tunnel-id">Dán mã bắt đầu bằng tunnel_ vừa tạo trên OpenAI Tunnels.</div>
             </div>
 
-            <!-- Guided Card 2: Runtime API Key -->
-            <div class="guided-step-card" id="s2a-card-key">
-              <div class="card-link-row">
-                <label class="guided-step-title" for="input-runtime-key" style="cursor:pointer;">
-                  <span class="substep-dot" id="s2a-dot-2">2</span>
-                  <span id="lbl-api-key">Tạo API Key riêng (chỉ dùng cho Tunnel)</span>
-                </label>
-                <a href="https://platform.openai.com/settings/organization/api-keys" target="_blank" rel="noopener noreferrer" class="btn btn-sm" id="lnk-openai-keys">Mở OpenAI API Keys ↗</a>
-              </div>
-              <div class="ui-path" id="s2a-path-key" aria-label="OpenAI API Keys steps">
-                <span class="ui-chip emph" id="chip-key-1">Create new secret key</span>
-                <span class="ui-arrow" aria-hidden="true">→</span>
-                <span class="ui-chip" id="chip-key-2">Restricted</span>
-                <span class="ui-arrow" aria-hidden="true">→</span>
-                <span class="ui-chip emph" id="chip-key-3">Tunnels: Read + Use</span>
-                <span class="ui-arrow" aria-hidden="true">→</span>
-                <span class="ui-chip" id="chip-key-4">Sao chép (chỉ hiện 1 lần)</span>
-              </div>
+            <div class="field-group">
+              <label class="field-label" for="input-runtime-key" id="lbl-api-key">API Key</label>
               <div class="input-wrap">
                 <input type="password" id="input-runtime-key" class="has-eye" placeholder="Nhập API Key của bạn" autocomplete="off" />
                 <button type="button" class="input-eye-btn" id="btn-toggle-key-vis">Hiện</button>
               </div>
-              <div class="field-hint" id="hint-api-key">Khóa chỉ lưu bảo mật trên máy của bạn và không bao giờ hiển thị lại.</div>
             </div>
 
-            <div class="field-group" style="margin-bottom:8px;">
+            <div class="field-group">
               <span class="field-label" id="lbl-access-mode">Mức truy cập ban đầu</span>
-              <div class="mode-choices" role="radiogroup" aria-labelledby="lbl-access-mode" style="margin-bottom:4px;">
-                <label class="mode-card selected" id="mode-card-readonly">
+              <div class="mode-inline" role="radiogroup" aria-labelledby="lbl-access-mode">
+                <label class="mode-opt selected" id="mode-card-readonly">
                   <input type="radio" name="connect_auth_mode" id="mode-radio-auth-none" value="auth_none" checked />
-                  <div>
-                    <div class="mode-card-title" id="mode-readonly-title">Chỉ xem (mặc định)</div>
-                    <div class="mode-card-desc" id="mode-readonly-desc">Chỉ đọc thông tin an toàn, không thay đổi tệp.</div>
-                  </div>
+                  <span id="mode-readonly-title">Chỉ xem (mặc định)</span>
                 </label>
-                <label class="mode-card" id="mode-card-confirm">
+                <label class="mode-opt" id="mode-card-confirm">
                   <input type="radio" name="connect_auth_mode" id="mode-radio-oauth" value="oauth" />
-                  <div>
-                    <div class="mode-card-title" id="mode-confirm-title">Cho phép thao tác khi tôi xác nhận</div>
-                    <div class="mode-card-desc" id="mode-confirm-desc">Có thể cấp quyền làm việc sau khi bạn xác nhận ở bước kế tiếp.</div>
-                  </div>
+                  <span id="mode-confirm-title">Cho phép thao tác khi tôi xác nhận</span>
                 </label>
               </div>
             </div>
 
-            <div class="btn-row">
-              <button type="submit" class="btn btn-primary" id="btn-submit-connect">Kết nối và tiếp tục</button>
-              <button type="button" class="btn btn-link hidden" id="btn-cancel-change-tunnel">Quay lại hướng dẫn</button>
+            <button type="submit" class="btn btn-primary btn-full" id="btn-submit-connect">Kết nối và tiếp tục</button>
+
+            <div class="secondary-link-row">
+              <button type="button" class="btn btn-link" id="btn-open-cred-guide">Tôi chưa có mã kết nối</button>
+              <button type="button" class="btn btn-link hidden" id="btn-cancel-change-tunnel">Quay lại</button>
             </div>
           </form>
         </div>
 
-        <!-- Sub-phase 2B: Guided ChatGPT Connection (when Tunnel Ready) -->
+        <!-- Sub-phase 2B: Tunnel Ready — Single Progressive Action -->
         <div id="s2-verify-pane" class="hidden">
-          <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; gap:8px; flex-wrap:wrap;">
+          <div class="status-header-row">
             <span class="pill green"><span class="dot"></span><span id="s2b-badge">Đường truyền sẵn sàng</span></span>
-            <button type="button" class="btn btn-link btn-sm" id="btn-change-tunnel">Đổi thông tin kết nối</button>
+            <button type="button" class="btn btn-link btn-sm" id="btn-change-tunnel">Đổi mã kết nối</button>
           </div>
 
-          <!-- 1-Click Copy Tunnel ID -->
-          <div class="tid-bar" id="s2b-tid-bar">
-            <div class="tid-meta">
-              <span class="tid-label" id="s2b-tid-lbl">Tunnel ID:</span>
-              <code class="tid-code" id="s2b-tunnel-id-val">—</code>
+          <div class="copy-strip" id="s2b-tid-bar">
+            <div class="copy-strip-meta">
+              <span class="copy-strip-label" id="s2b-tid-lbl">Tunnel ID</span>
+              <code class="copy-strip-code" id="s2b-tunnel-id-val">—</code>
             </div>
-            <button type="button" class="btn btn-sm" id="btn-copy-tunnel-id">Sao chép Tunnel ID</button>
+            <button type="button" class="btn btn-sm" id="btn-copy-tunnel-id">Sao chép</button>
           </div>
 
-          <!-- Guided Sub-Step 2.1: Add or Use Plugin in ChatGPT -->
-          <div class="guided-step-card active" id="s2b-card-plugin">
-            <div class="guided-step-head">
-              <div class="guided-step-title">
-                <span class="substep-dot" id="s2b-dot-1">1</span>
-                <span id="s2b-step1-title">Kết nối ứng dụng WinOwner trong ChatGPT</span>
-              </div>
-              <span class="pill blue" id="s2b-plugin-pill">Chờ thực hiện</span>
-            </div>
-
-            <div class="seg-tabs" role="tablist" aria-label="Plugin setup mode">
-              <button type="button" role="tab" aria-selected="true" class="seg-tab active" id="tab-plugin-new">Plugin mới</button>
-              <button type="button" role="tab" aria-selected="false" class="seg-tab" id="tab-plugin-existing">Đã có plugin</button>
-            </div>
-
-            <div id="s2b-guide-new">
-              <div class="ui-path" id="s2b-new-chips">
-                <span class="ui-chip emph">+</span>
-                <span class="ui-arrow" aria-hidden="true">→</span>
-                <span class="ui-chip">Add custom MCP server</span>
-                <span class="ui-arrow" aria-hidden="true">→</span>
-                <span class="ui-chip emph">Connection: Tunnel</span>
-                <span class="ui-arrow" aria-hidden="true">→</span>
-                <span class="ui-chip" id="s2b-chip-auth">Authentication: No authentication</span>
-                <span class="ui-arrow" aria-hidden="true">→</span>
-                <span class="ui-chip emph">Create</span>
-              </div>
-              <ol class="ui-guide-list" style="margin-top:4px;">
-                <li id="s2b-new-1">Sao chép Tunnel ID ở trên, rồi bấm Mở trang kết nối ChatGPT bên dưới.</li>
-                <li id="s2b-new-2">Điền tên (ví dụ: WinOwner), chọn Connection: Tunnel rồi dán Tunnel ID.</li>
-                <li id="s2b-new-3">Mục Authentication chọn No authentication, tích xác nhận rồi bấm Create.</li>
-              </ol>
-            </div>
-
-            <div id="s2b-guide-existing" class="hidden">
-              <div class="ui-path" id="s2b-ex-chips">
-                <span class="ui-chip">Settings</span>
-                <span class="ui-arrow" aria-hidden="true">→</span>
-                <span class="ui-chip">Apps &amp; Connectors</span>
-                <span class="ui-arrow" aria-hidden="true">→</span>
-                <span class="ui-chip emph">WinOwner</span>
-                <span class="ui-arrow" aria-hidden="true">→</span>
-                <span class="ui-chip emph">Refresh</span>
-              </div>
-              <ol class="ui-guide-list" style="margin-top:4px;">
-                <li id="s2b-ex-1">Mở trang Apps &amp; Connectors và chọn plugin WinOwner đã tạo trước đó.</li>
-                <li id="s2b-ex-2">Kiểm tra đúng Tunnel ID ở trên (cập nhật nếu bạn vừa đổi ID) và bấm Refresh.</li>
-                <li id="s2b-ex-3">Mở một đoạn chat mới và bật plugin WinOwner trước khi gửi lệnh.</li>
-              </ol>
-            </div>
-
-            <div class="btn-row" style="margin-top:6px;">
-              <a href="https://chatgpt.com/#settings/Connectors" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" id="btn-open-chatgpt-plugins">Mở trang kết nối ChatGPT ↗</a>
+          <!-- Stage 2B-1: Connect ChatGPT Plugin -->
+          <div id="s2b-stage-plugin">
+            <p class="step2b-lead" id="s2b-plugin-lead">Mở ChatGPT và gắn ứng dụng WinOwner bằng Tunnel ID ở trên (hoặc làm mới nếu đã tạo trước đó).</p>
+            <a href="https://chatgpt.com/#settings/Connectors" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-full" id="btn-open-chatgpt-plugins">
+              <span id="s2b-open-chatgpt-lbl">Mở trang kết nối ChatGPT</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+            </a>
+            <div class="secondary-link-row">
+              <button type="button" class="btn btn-link" id="btn-open-plugin-guide">Xem hướng dẫn có ảnh minh họa</button>
             </div>
           </div>
 
-          <!-- Guided Sub-Step 2.2: Send Verified Read-Only Prompt -->
-          <div class="guided-step-card upcoming" id="s2b-card-prompt">
-            <div class="guided-step-head">
-              <div class="guided-step-title">
-                <span class="substep-dot" id="s2b-dot-2">2</span>
-                <span id="s2b-step2-title">Gửi câu lệnh kiểm tra chỉ đọc</span>
+          <!-- Stage 2B-2: Send Verified Read-Only Prompt -->
+          <div id="s2b-stage-prompt" class="hidden">
+            <div class="callout success" style="margin-bottom:14px;">
+              <span class="callout-icon" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.2 4.2L19 7"></path></svg>
+              </span>
+              <div class="callout-body">
+                <div class="callout-title" id="s2b-plugin-ok-text">Đã kết nối ứng dụng trên ChatGPT</div>
               </div>
-              <span class="pill neutral" id="s2b-tool-pill">Chưa gửi</span>
             </div>
+            <p class="step2b-lead" id="s2b-prompt-lead">Gửi câu lệnh kiểm tra chỉ đọc bên dưới trong ChatGPT để hoàn tất kết nối.</p>
             <div class="prompt-row">
               <span class="prompt-text" id="s2b-test-prompt">Dùng WinOwner liệt kê danh sách workspace và trạng thái máy tính của tôi (chỉ đọc)</span>
               <button type="button" class="btn btn-sm" id="btn-copy-verify-prompt">Sao chép</button>
             </div>
-            <div class="btn-row" style="margin-top:8px;">
-              <a href="https://chatgpt.com/?q=" target="_blank" rel="noopener noreferrer" class="btn btn-sm" id="btn-open-chatgpt-prompt">Mở ChatGPT với câu lệnh thử ↗</a>
-            </div>
+            <a href="https://chatgpt.com/?q=" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-full" id="btn-open-chatgpt-prompt">
+              <span id="s2b-open-prompt-lbl">Mở ChatGPT và gửi câu lệnh thử</span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+            </a>
           </div>
 
-          <!-- Calm Explicit Stage Status (No Infinite Spinner) -->
-          <div class="callout info" id="s2b-wait-box" aria-live="polite" style="margin-bottom:0;">
-            <span class="callout-icon" id="s2b-wait-icon" aria-hidden="true">ℹ</span>
-            <div class="callout-body">
-              <div class="callout-title" id="s2b-wait-text">Đường truyền đã sẵn sàng · Chưa phát hiện plugin từ ChatGPT.</div>
-              <p class="callout-desc" id="s2b-wait-desc">Hệ thống tự theo dõi kết nối mỗi 2.5 giây và sẽ tự chuyển sang bước tiếp theo.</p>
-              <div class="callout-actions">
-                <button type="button" class="btn btn-link btn-sm" id="btn-verify-conn" style="padding-left:0;">Kiểm tra ngay</button>
-              </div>
-            </div>
+          <!-- Calm Explicit Status Footer (Zero Infinite Spinner) -->
+          <div class="quiet-status-bar" id="s2b-wait-box" aria-live="polite">
+            <span class="quiet-status-left">
+              <span class="live-dot" id="s2b-live-dot" aria-hidden="true"></span>
+              <span id="s2b-wait-text">Đang tự động theo dõi kết nối từ ChatGPT</span>
+            </span>
+            <button type="button" class="btn btn-link btn-sm" id="btn-verify-conn" style="padding:2px 4px;">Kiểm tra ngay</button>
           </div>
         </div>
       </section>
 
-      <!-- STEP 3: XÁC NHẬN QUYỀN / AUTHORIZE -->
+      <!-- STEP 3: CẤP QUYỀN / AUTHORIZE -->
       <section id="step-view-3" class="hidden">
         <div class="card-header">
           <h1 class="step-title" id="s3-title">Cho phép ChatGPT sử dụng máy tính</h1>
-          <p class="step-subtitle" id="s3-subtitle">Kiểm tra kỹ phạm vi trước khi xác nhận. Bạn luôn có thể thu hồi bất cứ lúc nào.</p>
+          <p class="step-subtitle" id="s3-subtitle">Kiểm tra phạm vi trước khi xác nhận. Bạn có thể thu hồi bất cứ lúc nào.</p>
         </div>
 
         <div id="s3-error-alert" class="callout danger hidden" role="alert">
-          <span class="callout-icon" aria-hidden="true">✕</span>
+          <span class="callout-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+          </span>
           <div class="callout-body">
             <div class="callout-title" id="s3-error-text"></div>
           </div>
         </div>
 
-        <!-- Sub-state 3A: Pending Authorization Request -->
         <div id="s3-pending-pane" class="hidden">
           <div id="challenges-container"></div>
         </div>
 
-        <!-- Sub-state 3B: Waiting or Read-Only Mode -->
         <div id="s3-empty-pane" class="hidden">
           <div class="callout info" id="s3-info-callout" aria-live="polite">
-            <span class="callout-icon" id="s3-info-icon" aria-hidden="true">ℹ</span>
+            <span class="callout-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+            </span>
             <div class="callout-body">
-              <div class="callout-title" id="s3-info-title">Đang chờ yêu cầu xác nhận từ ChatGPT...</div>
+              <div class="callout-title" id="s3-info-title">Đang kết nối ở chế độ Chỉ xem (An toàn)</div>
               <p class="callout-desc" id="s3-info-desc"></p>
             </div>
           </div>
-          <div class="btn-row">
-            <button type="button" class="btn btn-primary" id="btn-s3-primary">Kiểm tra yêu cầu</button>
-            <button type="button" class="btn btn-link" id="btn-s3-secondary">Dùng chế độ Chỉ xem</button>
+          <button type="button" class="btn btn-primary btn-full" id="btn-s3-primary">Hoàn tất với chế độ Chỉ xem</button>
+          <div class="secondary-link-row">
+            <button type="button" class="btn btn-link" id="btn-s3-secondary">Đổi sang chế độ cho phép điều khiển</button>
           </div>
         </div>
       </section>
 
-      <!-- STEP 4: SẴN SÀNG SỬ DỤNG / READY -->
+      <!-- STEP 4: HOÀN TẤT / DONE -->
       <section id="step-view-4" class="hidden">
         <div class="card-header">
           <div class="card-header-row">
@@ -2200,65 +1912,101 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
             <span class="pill green" id="s4-pill-conn"><span class="dot"></span><span id="s4-val-conn">Đã kết nối</span></span>
           </div>
           <div class="truth-item">
-            <span id="s4-lbl-perm">Quyền hiện tại:</span>
+            <span id="s4-lbl-perm">Quyền:</span>
             <span class="pill blue" id="s4-pill-perm">Chỉ xem (An toàn)</span>
           </div>
         </div>
 
         <div id="s4-test-feedback" class="callout hidden" aria-live="polite"></div>
 
-        <div class="btn-row" style="margin-top:0;">
-          <a href="https://chatgpt.com" target="_blank" rel="noopener noreferrer" class="btn btn-primary" id="btn-open-chatgpt">Mở ChatGPT</a>
-          <button type="button" class="btn" id="btn-test-conn">Thử kết nối</button>
-        </div>
+        <a href="https://chatgpt.com" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-full" id="btn-open-chatgpt">Mở ChatGPT</a>
 
-        <div class="examples-heading" id="s4-examples-title">Gợi ý câu lệnh an toàn để thử ngay:</div>
-        <div id="s4-examples-list">
-          <div class="prompt-row">
-            <span class="prompt-text" id="ex-prompt-1">Kiểm tra cấu hình hệ thống (CPU, RAM)</span>
-            <button type="button" class="btn btn-sm" data-copy-target="ex-prompt-1">Sao chép</button>
-          </div>
-          <div class="prompt-row">
-            <span class="prompt-text" id="ex-prompt-2">Xem dung lượng trống của các ổ đĩa</span>
-            <button type="button" class="btn btn-sm" data-copy-target="ex-prompt-2">Sao chép</button>
-          </div>
-          <div class="prompt-row">
-            <span class="prompt-text" id="ex-prompt-3">Đọc một tệp trong thư mục đã cấp quyền</span>
-            <button type="button" class="btn btn-sm" data-copy-target="ex-prompt-3">Sao chép</button>
-          </div>
+        <div class="examples-heading" id="s4-examples-title">Thử nhanh trong ChatGPT:</div>
+        <div class="prompt-row" style="margin-bottom:8px;">
+          <span class="prompt-text" id="ex-prompt-1">Liệt kê các thư mục làm việc hiện có trên máy của tôi</span>
+          <button type="button" class="btn btn-sm" data-copy-target="ex-prompt-1">Sao chép</button>
+        </div>
+        <div class="prompt-row" style="margin-bottom:0;">
+          <span class="prompt-text" id="ex-prompt-2">Xem dung lượng trống của các ổ đĩa trên máy</span>
+          <button type="button" class="btn btn-sm" data-copy-target="ex-prompt-2">Sao chép</button>
         </div>
 
         <div class="safety-footer">
-          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm" id="btn-revoke-inline">Quản lý / Thu hồi quyền</button>
-            <span id="revoke-confirm-wrap" class="hidden" style="display:inline-flex; align-items:center; gap:6px;">
+          <div>
+            <button type="button" class="btn btn-link btn-sm" id="btn-revoke-inline" style="padding-left:0;">Thu hồi quyền</button>
+            <span id="revoke-confirm-wrap" class="hidden" style="display:inline-flex; gap:6px; align-items:center;">
               <button type="button" class="btn btn-danger btn-sm" id="btn-revoke-confirm">Xác nhận thu hồi</button>
               <button type="button" class="btn btn-sm" id="btn-revoke-cancel">Hủy</button>
             </span>
           </div>
-          <button type="button" class="btn btn-danger-outline btn-sm" id="btn-estop-footer">Emergency Stop</button>
+          <div style="display:inline-flex; gap:8px; align-items:center;">
+            <button type="button" class="btn btn-link btn-sm" id="btn-test-conn">Kiểm tra</button>
+            <button type="button" class="btn btn-danger-outline btn-sm" id="btn-estop-footer">Dừng khẩn cấp</button>
+          </div>
         </div>
       </section>
     </main>
   </div>
 
-  <!-- PHASE D: Slide-Over Advanced Settings Drawer (Hidden during normal onboarding) -->
-  <div class="drawer-backdrop hidden" id="advanced-drawer" role="dialog" aria-modal="true" aria-labelledby="adv-drawer-title">
+  <!-- Minimal Footer: Version, Language, Optional Theme -->
+  <footer class="wizard-footer" aria-label="Footer">
+    <span id="footer-version">WinOwner v1.2.0</span>
+    <div class="footer-controls">
+      <button type="button" class="footer-btn" id="lang-toggle-btn" aria-label="Switch language VI or EN">
+        <span class="lang-seg active" id="lang-seg-vi">VI</span>
+        <span>/</span>
+        <span class="lang-seg" id="lang-seg-en">EN</span>
+      </button>
+      <button type="button" class="footer-btn" id="theme-toggle-btn" aria-label="Toggle Light or Dark mode">
+        <span id="theme-toggle-lbl">Tối</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- Illustrated Step-by-Step Guide Modal (Shown Only When Requested) -->
+  <div id="guide-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 class="modal-title" id="guide-modal-title">Hướng dẫn lấy mã kết nối</h2>
+        <button type="button" class="btn btn-sm" id="btn-close-guide" aria-label="Close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="guide-img-wrap">
+          <img id="guide-modal-img" src="/setup/assets/guide-01-vi.png" alt="Step illustration" />
+        </div>
+        <p class="guide-caption" id="guide-modal-desc"></p>
+        <a href="https://platform.openai.com/settings/organization/api-keys" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" id="guide-modal-action">Mở trang OpenAI</a>
+      </div>
+      <div class="modal-footer">
+        <span class="guide-counter" id="guide-modal-counter">1 / 2</span>
+        <div class="guide-nav-group">
+          <button type="button" class="btn btn-sm" id="btn-guide-prev">Trước</button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-guide-next">Tiếp theo</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Slide-Over Advanced Settings Drawer (Technical Diagnostics & Maintenance) -->
+  <div id="advanced-drawer" class="drawer-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="adv-drawer-title">
     <div class="drawer-panel">
       <div class="drawer-header">
         <h2 class="drawer-title" id="adv-drawer-title">Cài đặt nâng cao</h2>
-        <button type="button" class="btn btn-sm" id="btn-close-advanced" aria-label="Close">✕</button>
+        <button type="button" class="btn btn-sm" id="btn-close-advanced" aria-label="Close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
       </div>
       <div class="drawer-body">
         <div id="adv-feedback" class="callout hidden" aria-live="polite"></div>
 
-        <!-- Section 1: Diagnostics & 6-Row Live Status Table -->
         <div class="adv-section">
-          <h3 class="adv-section-title">
+          <div class="adv-section-title">
             <span id="adv-sec-diag">Chẩn đoán &amp; Trạng thái dịch vụ</span>
             <button type="button" class="btn btn-sm" id="btn-adv-refresh">Làm mới</button>
-          </h3>
-          <table class="adv-table" aria-label="WinOwner Setup Center Status Table">
+          </div>
+          <table class="adv-table">
             <thead>
               <tr>
                 <th id="th-component">Thành phần</th>
@@ -2267,72 +2015,44 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <td id="lbl-local-service">Local Service</td>
-                <td><span id="val-local-service" class="pill">...</span></td>
-                <td id="det-local-service" style="color:var(--text-muted);">...</td>
-              </tr>
-              <tr>
-                <td id="lbl-tunnel">Tunnel</td>
-                <td><span id="val-tunnel" class="pill">...</span></td>
-                <td id="det-tunnel" style="color:var(--text-muted);">...</td>
-              </tr>
-              <tr>
-                <td id="lbl-chatgpt">ChatGPT</td>
-                <td><span id="val-chatgpt" class="pill">...</span></td>
-                <td id="det-chatgpt" style="color:var(--text-muted);">...</td>
-              </tr>
-              <tr>
-                <td id="lbl-owner">Owner Identity</td>
-                <td><span id="val-owner" class="pill">...</span></td>
-                <td id="det-owner" style="color:var(--text-muted);">...</td>
-              </tr>
-              <tr>
-                <td id="lbl-permissions">Permissions</td>
-                <td><span id="val-permissions" class="pill">...</span></td>
-                <td id="det-permissions" style="color:var(--text-muted);">...</td>
-              </tr>
-              <tr>
-                <td id="lbl-version">Version</td>
-                <td><span id="val-version" class="pill">...</span></td>
-                <td id="det-version" style="color:var(--text-muted);">v1.2.0</td>
-              </tr>
+              <tr><td>Local Service</td><td><span class="pill" id="val-local-service">—</span></td><td id="det-local-service">—</td></tr>
+              <tr><td>Tunnel</td><td><span class="pill" id="val-tunnel">—</span></td><td id="det-tunnel">—</td></tr>
+              <tr><td>ChatGPT</td><td><span class="pill" id="val-chatgpt">—</span></td><td id="det-chatgpt">—</td></tr>
+              <tr><td>Owner Identity</td><td><span class="pill" id="val-owner">—</span></td><td id="det-owner">—</td></tr>
+              <tr><td>Permissions</td><td><span class="pill" id="val-permissions">—</span></td><td id="det-permissions">—</td></tr>
+              <tr><td>Version</td><td><span class="pill" id="val-version">—</span></td><td id="det-version">—</td></tr>
             </tbody>
           </table>
-          <div id="adv-guidance-box" style="margin-top:8px; font-size:12px; color:var(--text-secondary);"></div>
+          <div style="margin-top:8px; font-size:12px; color:var(--text-secondary);" id="adv-guidance-box"></div>
           <div style="margin-top:8px;">
-            <a href="/console" style="color:var(--accent); font-size:12.5px; font-weight:600; text-decoration:none;" id="adv-console-link">Mở bảng điều khiển Mode B (/console) ↗</a>
+            <a href="/console" target="_blank" rel="noopener noreferrer" class="btn btn-link btn-sm" style="padding-left:0;" id="adv-console-link">Mở bảng điều khiển Mode B (/console)</a>
           </div>
         </div>
 
-        <!-- Section 2: Redacted Logs -->
         <div class="adv-section">
-          <h3 class="adv-section-title">
+          <div class="adv-section-title">
             <span id="adv-sec-logs">Nhật ký hệ thống (đã ẩn bí mật)</span>
-            <span style="display:flex; gap:6px;">
+            <div style="display:flex; gap:6px;">
               <button type="button" class="btn btn-sm" id="btn-adv-load-logs">Tải nhật ký</button>
               <button type="button" class="btn btn-sm" id="btn-adv-copy-logs">Sao chép</button>
-            </span>
-          </h3>
+            </div>
+          </div>
           <div class="adv-logs" id="adv-logs-box">Chưa tải nhật ký.</div>
         </div>
 
-        <!-- Section 3: Repair, Updates & Rollback -->
         <div class="adv-section">
-          <h3 class="adv-section-title" id="adv-sec-maint">Bảo trì, Cập nhật &amp; Khôi phục</h3>
-          <div id="adv-version-meta" style="font-size:12.5px; color:var(--text-secondary); margin-bottom:8px;"></div>
+          <div class="adv-section-title"><span id="adv-sec-maint">Bảo trì, Cập nhật &amp; Khôi phục</span></div>
+          <div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;" id="adv-version-meta">Version: v1.2.0</div>
           <div class="adv-action-row">
             <button type="button" class="btn btn-sm" id="btn-adv-repair">Sửa chữa dịch vụ</button>
             <button type="button" class="btn btn-sm" id="btn-adv-updates">Kiểm tra cập nhật</button>
-            <button type="button" class="btn btn-sm" id="btn-adv-rollback">Khôi phục bản trước (Rollback)</button>
+            <button type="button" class="btn btn-sm" id="btn-adv-rollback">Khôi phục bản trước</button>
           </div>
         </div>
 
-        <!-- Section 4: Reconfigure Tunnel, Session & Uninstall -->
         <div class="adv-section">
-          <h3 class="adv-section-title" id="adv-sec-reconfig">Cấu hình lại Tunnel</h3>
+          <div class="adv-section-title"><span id="adv-sec-reconfig">Cấu hình lại Tunnel</span></div>
           <div id="reconfig-error-alert" class="callout danger hidden" role="alert">
-            <span class="callout-icon" aria-hidden="true">✕</span>
             <div class="callout-body" id="reconfig-error-text"></div>
           </div>
           <div class="field-group">
@@ -2356,7 +2076,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
 
           <div class="adv-action-row" style="margin-top:14px;">
             <button type="button" class="btn btn-sm" id="btn-adv-revoke">Thu hồi toàn bộ quyền</button>
-            <button type="button" class="btn btn-danger-outline btn-sm" id="btn-adv-estop">Emergency Stop</button>
+            <button type="button" class="btn btn-danger-outline btn-sm" id="btn-adv-estop">Dừng khẩn cấp</button>
             <button type="button" class="btn btn-sm" id="btn-adv-logout">Đăng xuất</button>
           </div>
 
@@ -2379,9 +2099,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
   <script>
     let csrfToken = null;
     let currentLang = 'vi';
-    let currentTheme = 'auto';
-    let pluginTabMode = 'new';
-    let credsTabMode = 'new';
+    let currentTheme = 'light'; // Light mode default; Dark mode optional
     let latestState = null;
     let uiOverrideState = null; // 'loading' | 'connecting' | 'connection_failed' | 'reconnecting' | 'offline' | null
     let manualStepView = null;  // 1 | 2 | 3 | 4 | null
@@ -2391,35 +2109,65 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
     let step1ErrorDetail = '';
     let pollTimer = null;
     let reconnectFailures = 0;
+    let guideGroup = 'creds'; // 'creds' (slides 1-2) | 'plugin' (slides 3-4)
+    let guideIndex = 0;
 
-    function getEffectiveDark() {
-      if (currentTheme === 'dark') return true;
-      if (currentTheme === 'light') return false;
-      return Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    }
-
-    function applyTheme(themeVal) {
-      currentTheme = themeVal || 'auto';
-      const root = document.documentElement;
-      if (currentTheme === 'light' || currentTheme === 'dark') {
-        root.setAttribute('data-theme', currentTheme);
-      } else {
-        root.removeAttribute('data-theme');
-      }
-      const isDark = getEffectiveDark();
-      setText('theme-toggle-lbl', isDark ? T('themeLight') : T('themeDark'));
-    }
-
-    function toggleTheme() {
-      const next = getEffectiveDark() ? 'light' : 'dark';
-      applyTheme(next);
-    }
+    const GUIDE_SLIDES = {
+      creds: [
+        {
+          imgVi: '/setup/assets/guide-01-vi.png',
+          imgEn: '/setup/assets/guide-01-en.png',
+          titleVi: 'Bước 1/2 — Tạo API Key trên OpenAI',
+          titleEn: 'Step 1/2 — Create an OpenAI API Key',
+          descVi: 'Mở trang OpenAI API Keys, nhấn Create new secret key, đặt tên (ví dụ WinOwner), tạo khóa và sao chép ngay (khóa chỉ hiển thị một lần).',
+          descEn: 'Open OpenAI API Keys, click Create new secret key, give it a name (e.g. WinOwner), create it and copy it immediately (shown once).',
+          url: 'https://platform.openai.com/settings/organization/api-keys',
+          ctaVi: 'Mở trang OpenAI API Keys',
+          ctaEn: 'Open OpenAI API Keys'
+        },
+        {
+          imgVi: '/setup/assets/guide-02-vi.png',
+          imgEn: '/setup/assets/guide-02-en.png',
+          titleVi: 'Bước 2/2 — Tạo Tunnel và lấy Tunnel ID',
+          titleEn: 'Step 2/2 — Create a Tunnel & Copy Tunnel ID',
+          descVi: 'Mở trang OpenAI Tunnels, nhấn Create tunnel, chọn tổ chức và workspace ChatGPT của bạn rồi sao chép mã bắt đầu bằng tunnel_.',
+          descEn: 'Open OpenAI Tunnels, click Create tunnel, select your organization and ChatGPT workspace, then copy the ID starting with tunnel_.',
+          url: 'https://platform.openai.com/settings/organization/tunnels',
+          ctaVi: 'Mở trang OpenAI Tunnels',
+          ctaEn: 'Open OpenAI Tunnels'
+        }
+      ],
+      plugin: [
+        {
+          imgVi: '/setup/assets/guide-03-vi.png',
+          imgEn: '/setup/assets/guide-03-en.png',
+          titleVi: 'Bước 1/2 — Gắn WinOwner vào ChatGPT',
+          titleEn: 'Step 1/2 — Connect WinOwner in ChatGPT',
+          descVi: 'Mở trang Connectors/Plugins trong ChatGPT, nhấn Add -> Add custom server, chọn mục Tunnel, dán Tunnel ID đã sao chép và nhấn Create (nếu đã có sẵn, mở plugin cũ và nhấn Refresh).',
+          descEn: 'Open ChatGPT Connectors/Plugins, click Add -> Add custom server, choose Tunnel, paste your copied Tunnel ID and click Create (or open your existing plugin and click Refresh).',
+          url: 'https://chatgpt.com/#settings/Connectors',
+          ctaVi: 'Mở trang kết nối ChatGPT',
+          ctaEn: 'Open ChatGPT Connectors'
+        },
+        {
+          imgVi: '/setup/assets/guide-04-vi.png',
+          imgEn: '/setup/assets/guide-04-en.png',
+          titleVi: 'Bước 2/2 — Tuỳ chỉnh quyền thông báo (tuỳ chọn)',
+          titleEn: 'Step 2/2 — Notification Preferences (Optional)',
+          descVi: 'Trong cài đặt ứng dụng trên ChatGPT, bạn có thể chọn mức hỏi xác nhận trước khi chạy công cụ. WinOwner vẫn luôn giữ chế độ Chỉ xem an toàn ở phía máy tính.',
+          descEn: 'Inside the ChatGPT app settings, you can adjust confirmation prompts. WinOwner always keeps Read-Only protection enforced locally on your PC.',
+          url: 'https://chatgpt.com/#settings/Connectors',
+          ctaVi: 'Mở cài đặt ChatGPT',
+          ctaEn: 'Open ChatGPT Settings'
+        }
+      ]
+    };
 
     const I18N = {
       vi: {
         hdrTitle: 'Trung tâm Thiết lập WinOwner',
         advBtn: 'Cài đặt nâng cao',
-        steps: ['Cài đặt', 'Kết nối', 'Xác nhận quyền', 'Sẵn sàng'],
+        steps: ['Cài đặt', 'Kết nối', 'Cấp quyền', 'Hoàn tất'],
         loadingText: 'Đang kiểm tra trạng thái máy tính...',
         s1Title: 'Chuẩn bị máy tính của bạn',
         s1Subtitle: 'WinOwner đang kiểm tra nhanh các thành phần cần thiết trên máy.',
@@ -2431,132 +2179,105 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         chkWait: 'Đang kiểm tra',
         s1Ready: 'Máy tính đã sẵn sàng',
         s1FailTitle: 'Một số thành phần chưa sẵn sàng.',
-        s1FailDesc: 'Nhấn Thử lại / Sửa chữa để WinOwner tự động khắc phục.',
+        s1FailDesc: 'Nhấn Sửa chữa tự động để WinOwner khắc phục.',
         s1BtnContinue: 'Tiếp tục',
-        s1BtnRepair: 'Thử lại / Sửa chữa',
+        s1BtnRepair: 'Sửa chữa tự động',
         s1BtnRepairing: 'Đang sửa chữa...',
         viewErrDetails: 'Xem chi tiết lỗi',
         s2Title: 'Kết nối máy tính với ChatGPT',
-        s2Subtitle: 'Nhập thông tin đường truyền riêng để máy tính kết nối an toàn với ChatGPT.',
+        s2Subtitle: 'Nhập mã kết nối riêng để ChatGPT truy cập máy tính này an toàn.',
+        s2SubtitleReady: 'Đường truyền đã sẵn sàng. Hoàn tất bước cuối cùng trên ChatGPT.',
         s2Connecting: 'Kết nối đang được thiết lập...',
+        s2StoppedTitle: 'Đường truyền đã lưu nhưng hiện đang dừng.',
+        s2StoppedDesc: 'Nhập lại API Key bên dưới để khởi động lại đường truyền.',
         s2ErrorTitle: 'Chưa thể kết nối. Vui lòng thử lại.',
         s2ErrorHint: 'Kiểm tra lại Tunnel ID, API Key và kết nối mạng của bạn.',
         s2ErrorInvalidTid: 'Mã Tunnel ID chưa đúng định dạng (bắt đầu bằng tunnel_).',
         s2ErrorInvalidKey: 'Vui lòng nhập API Key hợp lệ.',
-        lblTid: 'Lấy mã Tunnel ID (1 phút)',
-        hintTid: 'Dán mã bắt đầu bằng tunnel_ vừa tạo trên OpenAI Tunnels.',
-        lblKey: 'Tạo API Key riêng (chỉ dùng cho Tunnel)',
-        placeholderKey: 'Dán API Key (hiện 1 lần khi tạo)',
-        hintKey: 'Khóa chỉ lưu bảo mật trên máy của bạn và không bao giờ hiển thị lại.',
+        lblTid: 'Tunnel ID',
+        lblKey: 'API Key',
+        placeholderKey: 'Nhập API Key của bạn',
         btnShow: 'Hiện',
         btnHide: 'Ẩn',
         lblAccessMode: 'Mức truy cập ban đầu',
         modeRoTitle: 'Chỉ xem (mặc định)',
-        modeRoDesc: 'Chỉ đọc thông tin an toàn, không thay đổi tệp.',
         modeConfirmTitle: 'Cho phép thao tác khi tôi xác nhận',
-        modeConfirmDesc: 'Cấp quyền làm việc sau khi bạn xác nhận rõ ràng ở bước tiếp theo.',
-        tabCredsNew: 'Chưa có mã (Hướng dẫn từng bước)',
-        tabCredsHave: 'Tôi đã có sẵn mã',
-        chipTid2: 'Đặt tên & chọn Workspace',
-        chipTid3: 'Sao chép tunnel_...',
-        chipKey4: 'Sao chép (chỉ hiện 1 lần)',
-        lnkKeys: 'Mở OpenAI API Keys ↗',
-        lnkTunnels: 'Mở OpenAI Tunnels ↗',
-        chipAuthNone: 'Authentication: No authentication',
-        chipAuthOauth: 'Authentication: OAuth',
-        s2bNew1: 'Sao chép Tunnel ID ở trên, rồi bấm Mở trang kết nối ChatGPT bên dưới.',
-        s2bNew2: 'Điền tên (ví dụ: WinOwner), chọn Connection: Tunnel rồi dán Tunnel ID.',
         btnConnect: 'Kết nối và tiếp tục',
         btnConnecting: 'Đang kết nối...',
         btnRetry: 'Thử lại',
-        btnCancelChange: 'Quay lại hướng dẫn',
-        s2StoppedTitle: 'Đường truyền đã lưu nhưng hiện đang dừng.',
-        s2StoppedDesc: 'Tunnel đã được thiết lập trước đó nhưng hiện chưa chạy. Hãy dán lại API Key hoặc mở Cài đặt nâng cao để cấu hình lại.',
+        btnNoCode: 'Tôi chưa có mã kết nối',
+        btnCancelChange: 'Quay lại',
         s2bBadge: 'Đường truyền sẵn sàng',
-        btnChangeTunnel: 'Đổi thông tin kết nối',
-        s2bTidLbl: 'Tunnel ID:',
-        btnCopyTid: 'Sao chép Tunnel ID',
-        s2bStep1Title: 'Kết nối ứng dụng WinOwner trong ChatGPT',
-        tabPluginNew: 'Plugin mới',
-        tabPluginExisting: 'Đã có plugin',
-        s2bPluginWait: 'Chờ thực hiện',
-        s2bPluginDone: 'Đã kết nối plugin',
-        s2bNew1: 'Bấm Mở trang kết nối ChatGPT ở dưới (trình duyệt đã đăng nhập).',
-        s2bNew2: 'Nhấn dấu (+) → Add custom MCP server.',
-        s2bNew3AuthNone: 'Mục Connection chọn Tunnel, dán Tunnel ID ở trên; Authentication chọn No authentication rồi bấm Create.',
-        s2bNew3Oauth: 'Mục Connection chọn Tunnel, dán Tunnel ID ở trên; xác nhận Authentication: OAuth rồi bấm Create.',
-        s2bEx1: 'Mở trang Apps & Connectors và chọn plugin WinOwner đã tạo trước đó.',
-        s2bEx2: 'Kiểm tra đúng Tunnel ID ở trên (cập nhật nếu bạn vừa đổi ID) và bấm Refresh.',
-        s2bEx3: 'Mở một cuộc trò chuyện mới và bật plugin WinOwner trước khi gửi lệnh.',
-        btnOpenPlugins: 'Mở trang kết nối ChatGPT ↗',
-        s2bStep2Title: 'Gửi câu lệnh kiểm tra chỉ đọc',
-        s2bToolWait: 'Chưa gửi',
-        s2bToolWaitNext: 'Chờ lệnh gọi',
-        s2bToolDone: 'Đã xác minh',
+        btnChangeTunnel: 'Đổi mã kết nối',
+        s2bTidLbl: 'Tunnel ID',
+        s2bPluginLead: 'Mở ChatGPT và gắn ứng dụng WinOwner bằng Tunnel ID ở trên (hoặc làm mới nếu đã tạo trước đó).',
+        s2bOpenChatGpt: 'Mở trang kết nối ChatGPT',
+        s2bPluginGuide: 'Xem hướng dẫn có ảnh minh họa',
+        s2bPluginOk: 'Đã kết nối ứng dụng trên ChatGPT',
+        s2bPromptLead: 'Gửi câu lệnh kiểm tra chỉ đọc bên dưới trong ChatGPT để hoàn tất kết nối.',
         s2bTestPrompt: 'Dùng WinOwner liệt kê danh sách workspace và trạng thái máy tính của tôi (chỉ đọc)',
-        btnOpenChatGptPrompt: 'Mở ChatGPT với câu lệnh thử ↗',
-        s2bWaitPluginTitle: 'Đường truyền đang chạy · Chưa phát hiện plugin từ ChatGPT.',
-        s2bWaitPluginDesc: 'Hoàn tất bước 1 ở trên; hệ thống tự theo dõi handshake và sẽ tự cập nhật ngay.',
-        s2bWaitToolTitle: 'Đã nhận kết nối plugin · Chưa có lệnh gọi công cụ đọc.',
-        s2bWaitToolDesc: 'Hãy gửi câu lệnh thử ở bước 2 trong ChatGPT; hệ thống sẽ tự động chuyển bước 3.',
-        s2bConnectedTitle: 'Kết nối ChatGPT thành công · Đang chuyển bước...',
+        s2bOpenPrompt: 'Mở ChatGPT và gửi câu lệnh thử',
+        s2bWaitPlugin: 'Đang tự động theo dõi kết nối từ ChatGPT',
+        s2bWaitTool: 'Tự động chuyển bước ngay khi ChatGPT phản hồi',
+        s2bConnected: 'Đã xác minh kết nối · Đang chuyển bước...',
         btnVerifyConn: 'Kiểm tra ngay',
-        btnVerifying: 'Đang kiểm tra...',
-        themeDark: 'Giao diện tối',
-        themeLight: 'Giao diện sáng',
+        guidePrev: 'Trước',
+        guideNext: 'Tiếp theo',
+        guideDone: 'Đóng hướng dẫn',
         s3Title: 'Cho phép ChatGPT sử dụng máy tính',
-        s3Subtitle: 'Kiểm tra kỹ phạm vi trước khi xác nhận. Bạn luôn có thể thu hồi bất cứ lúc nào.',
+        s3Subtitle: 'Kiểm tra phạm vi trước khi xác nhận. Bạn có thể thu hồi bất cứ lúc nào.',
         confirmOwnerBtn: 'Xác nhận cấp quyền chủ máy',
         denyBtn: 'Từ chối',
-        s3WaitTitle: 'Đang chờ yêu cầu xác nhận từ ChatGPT...',
-        s3WaitDesc: 'Khi ChatGPT gửi yêu cầu thao tác trên máy tính, thông tin và mã xác nhận sẽ tự động hiện tại đây.',
+        s3WaitTitle: 'Đang chờ yêu cầu xác nhận từ ChatGPT',
+        s3WaitDesc: 'Khi ChatGPT yêu cầu quyền thao tác, thông tin và mã xác nhận sẽ hiện tại đây.',
         s3RoTitle: 'Đang kết nối ở chế độ Chỉ xem (An toàn)',
-        s3RoDesc: 'ChatGPT hiện chỉ có thể đọc thông tin, không thể sửa tệp hoặc chạy lệnh trên máy tính của bạn.',
+        s3RoDesc: 'ChatGPT chỉ có thể đọc thông tin, không thể sửa tệp hoặc chạy lệnh trên máy của bạn.',
         s3BtnCheck: 'Kiểm tra yêu cầu',
-        s3BtnGoReady: 'Tiếp tục với chế độ Chỉ xem',
+        s3BtnGoReady: 'Hoàn tất với chế độ Chỉ xem',
         s3BtnUseRo: 'Dùng chế độ Chỉ xem',
         s3BtnSwitchControl: 'Đổi sang chế độ cho phép điều khiển',
-        consentCodeLbl: 'Mã xác nhận:',
+        consentCodeLbl: 'Mã xác nhận',
         consentAppFallback: 'Ứng dụng ChatGPT',
         consentScopeFolders: 'Thư mục được chọn',
         consentScopeFull: 'Toàn quyền chủ máy',
         consentOpRead: 'Đọc tệp và kiểm tra thông tin hệ thống trong phạm vi đã duyệt.',
         consentOpWrite: 'Tạo, chỉnh sửa tệp hoặc chạy lệnh trong thư mục được cấp phép.',
-        consentOpSafe: 'Các thao tác phá hủy dữ liệu bị chặn mặc định.',
-        consentOpDestructive: 'Bao gồm thao tác xóa hoặc thay đổi nhạy cảm theo yêu cầu.',
-        consentExpiryTpl: 'Tự động hết hạn sau {dur}. Bạn có thể thu hồi hoặc dừng khẩn cấp bất cứ lúc nào.',
+        consentOpSafe: 'Các thao tác xóa hoặc phá hủy dữ liệu bị chặn mặc định.',
+        consentOpDestructive: 'Bao gồm thao tác nhạy cảm theo yêu cầu.',
+        consentExpiryTpl: 'Tự động hết hạn sau {dur}. Bạn có thể thu hồi bất cứ lúc nào.',
         s4Title: 'Máy tính của bạn đã kết nối!',
         s4Subtitle: 'Bạn có thể mở ChatGPT và bắt đầu sử dụng ngay bây giờ.',
         s4LblConn: 'Trạng thái:',
         s4ValConn: 'Đã kết nối',
-        s4LblPerm: 'Quyền hiện tại:',
+        s4LblPerm: 'Quyền:',
         permRead: 'Chỉ xem (An toàn)',
-        permScoped: 'Điều khiển theo thư mục',
+        permScoped: 'Theo thư mục',
         permOwner: 'Toàn quyền chủ máy',
         btnOpenChatGPT: 'Mở ChatGPT',
-        btnTestConn: 'Thử kết nối',
+        btnTestConn: 'Kiểm tra',
         s4TestOk: 'Kết nối hoạt động tốt và đã xác minh phản hồi từ ChatGPT.',
-        s4TestWait: 'Đường truyền sẵn sàng, đang chờ một câu lệnh thử mới từ ChatGPT.',
-        s4ExamplesTitle: 'Gợi ý câu lệnh an toàn để thử ngay:',
-        ex1: 'Kiểm tra cấu hình hệ thống (CPU, RAM)',
-        ex2: 'Xem dung lượng trống của các ổ đĩa',
-        ex3: 'Đọc một tệp trong thư mục đã cấp quyền',
+        s4TestWait: 'Đường truyền sẵn sàng, đang chờ câu lệnh thử từ ChatGPT.',
+        s4ExamplesTitle: 'Thử nhanh trong ChatGPT:',
+        ex1: 'Liệt kê các thư mục làm việc hiện có trên máy của tôi',
+        ex2: 'Xem dung lượng trống của các ổ đĩa trên máy',
         btnCopy: 'Sao chép',
         btnCopied: 'Đã sao chép',
-        btnRevokeInline: 'Quản lý / Thu hồi quyền',
+        btnRevokeInline: 'Thu hồi quyền',
         btnRevokeConfirm: 'Xác nhận thu hồi',
         btnCancel: 'Hủy',
-        estopBtn: 'Dừng khẩn cấp (Emergency Stop)',
+        estopBtn: 'Dừng khẩn cấp',
         estopResetBtn: 'Tắt Dừng khẩn cấp',
+        themeDark: 'Tối',
+        themeLight: 'Sáng',
         stRevokedTitle: 'Quyền truy cập đã được thu hồi. Máy đang ở chế độ Chỉ xem.',
-        stRevokedAction: 'Kết nối & cấp quyền lại',
+        stRevokedAction: 'Cấp quyền lại',
         stWaitingAuthTitle: 'Đang chờ bạn xác nhận quyền truy cập',
-        stWaitingAuthAction: 'Xem yêu cầu xác nhận',
+        stWaitingAuthAction: 'Xem yêu cầu',
         stExpiredTitle: 'Phiên cấp quyền đã hết hạn để đảm bảo an toàn.',
-        stExpiredAction: 'Xác nhận lại quyền',
+        stExpiredAction: 'Xác nhận lại',
         stEstopTitle: 'Đã bật Dừng khẩn cấp — mọi thao tác điều khiển đã tạm ngưng.',
-        stOfflineTitle: 'Máy tính đang ngoại tuyến hoặc dịch vụ cục bộ không phản hồi.',
-        stOfflineRetry: 'Thử kết nối lại',
+        stOfflineTitle: 'Máy tính đang ngoại tuyến hoặc dịch vụ cục bộ chưa phản hồi.',
+        stOfflineRetry: 'Thử lại',
         stOfflineRepair: 'Sửa chữa tự động',
         stReconnectingTitle: 'Đang tự động kết nối lại...',
         advTitle: 'Cài đặt nâng cao',
@@ -2565,14 +2286,14 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         thComp: 'Thành phần',
         thStatus: 'Trạng thái',
         thDetail: 'Chi tiết',
-        advConsole: 'Mở bảng điều khiển Mode B (/console) ↗',
+        advConsole: 'Mở bảng điều khiển Mode B (/console)',
         advSecLogs: 'Nhật ký hệ thống (đã ẩn bí mật)',
         advLoadLogs: 'Tải nhật ký',
         advLogsEmpty: 'Chưa có mục nhật ký nào.',
         advSecMaint: 'Bảo trì, Cập nhật & Khôi phục',
         advRepair: 'Sửa chữa dịch vụ',
         advUpdates: 'Kiểm tra cập nhật',
-        advRollback: 'Khôi phục bản trước (Rollback)',
+        advRollback: 'Khôi phục bản trước',
         advRollbackNone: 'Chưa có bản sao lưu để khôi phục.',
         advSecReconfig: 'Cấu hình lại Tunnel',
         lblReconfigTid: 'Tunnel ID mới',
@@ -2586,7 +2307,6 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         advUninstallBtn: 'Gỡ cài đặt',
         advUninstallConfirm: 'Xác nhận gỡ cài đặt',
         loginTitle: 'Trung tâm Thiết lập WinOwner — Đăng nhập chủ máy',
-        loginDesc: 'Mở bằng Open-SetupCenter.cmd để tự động đăng nhập mà không cần nhập khóa thủ công.',
         loginLabel: 'Khóa quản trị cục bộ',
         loginBtn: 'Đăng nhập',
         minutesUnit: 'phút',
@@ -2595,7 +2315,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       en: {
         hdrTitle: 'WinOwner Setup Center',
         advBtn: 'Advanced Settings',
-        steps: ['Setup', 'Connect', 'Authorize', 'Ready'],
+        steps: ['Setup', 'Connect', 'Authorize', 'Done'],
         loadingText: 'Checking computer status...',
         s1Title: 'Preparing your computer',
         s1Subtitle: 'WinOwner is checking the components required on your computer.',
@@ -2607,132 +2327,105 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         chkWait: 'Checking',
         s1Ready: 'Your computer is ready',
         s1FailTitle: 'Some components are not ready yet.',
-        s1FailDesc: 'Click Retry / Repair to fix local components automatically.',
+        s1FailDesc: 'Click Auto-repair to fix local components automatically.',
         s1BtnContinue: 'Continue',
-        s1BtnRepair: 'Retry / Repair',
+        s1BtnRepair: 'Auto-repair',
         s1BtnRepairing: 'Repairing...',
         viewErrDetails: 'View error details',
         s2Title: 'Connect your computer to ChatGPT',
-        s2Subtitle: 'Enter your private connection details so ChatGPT can reach this computer safely.',
+        s2Subtitle: 'Enter your private connection credentials so ChatGPT can reach this PC safely.',
+        s2SubtitleReady: 'Your tunnel is ready. Finish the last step in ChatGPT.',
         s2Connecting: 'Setting up connection...',
+        s2StoppedTitle: 'Saved connection is currently stopped.',
+        s2StoppedDesc: 'Re-enter your API Key below to start the private connection again.',
         s2ErrorTitle: 'Could not connect yet. Please try again.',
         s2ErrorHint: 'Check your Tunnel ID, API Key, and internet connection.',
         s2ErrorInvalidTid: 'Tunnel ID format looks invalid (it should start with tunnel_).',
         s2ErrorInvalidKey: 'Please enter a valid API Key.',
-        lblTid: 'Get your Tunnel ID (1 min)',
-        hintTid: 'Paste the tunnel_... ID created in OpenAI Tunnels.',
-        lblKey: 'Create a Tunnel API Key (1 min)',
-        placeholderKey: 'Paste API Key (shown once on creation)',
-        hintKey: 'Stored securely on this computer only and never displayed again.',
+        lblTid: 'Tunnel ID',
+        lblKey: 'API Key',
+        placeholderKey: 'Enter your API Key',
         btnShow: 'Show',
         btnHide: 'Hide',
         lblAccessMode: 'Initial access mode',
         modeRoTitle: 'View-only (default)',
-        modeRoDesc: 'Safely read information only; no file changes.',
         modeConfirmTitle: 'Allow actions when I confirm',
-        modeConfirmDesc: 'Enables work actions only after you explicitly approve on the next step.',
-        tabCredsNew: 'New user (Step-by-step)',
-        tabCredsHave: 'I already have ID & Key',
-        chipTid2: 'Name & pick Workspace',
-        chipTid3: 'Copy tunnel_...',
-        chipKey4: 'Copy (shown once)',
-        lnkKeys: 'Open OpenAI API Keys ↗',
-        lnkTunnels: 'Open OpenAI Tunnels ↗',
-        chipAuthNone: 'Authentication: No authentication',
-        chipAuthOauth: 'Authentication: OAuth',
-        s2bNew1: 'Copy your Tunnel ID above, then click Open ChatGPT Connectors below.',
-        s2bNew2: 'Enter a name (e.g. WinOwner), choose Connection: Tunnel and paste your Tunnel ID.',
         btnConnect: 'Connect and continue',
         btnConnecting: 'Connecting...',
         btnRetry: 'Try again',
-        btnCancelChange: 'Back to guide',
-        s2StoppedTitle: 'Saved tunnel is not running right now.',
-        s2StoppedDesc: 'A tunnel configuration was found on this PC, but the background tunnel process is stopped. Re-enter your API Key below or use Advanced Settings to restart.',
-        s2bBadge: 'Tunnel ready',
-        btnChangeTunnel: 'Change connection info',
-        s2bTidLbl: 'Tunnel ID:',
-        btnCopyTid: 'Copy Tunnel ID',
-        s2bStep1Title: 'Connect WinOwner app in ChatGPT',
-        tabPluginNew: 'New plugin',
-        tabPluginExisting: 'Existing plugin',
-        s2bPluginWait: 'Action needed',
-        s2bPluginDone: 'Plugin connected',
-        s2bNew1: 'Click Open ChatGPT Connectors below (signed into your ChatGPT account).',
-        s2bNew2: 'Click the plus (+) button → Add custom MCP server.',
-        s2bNew3AuthNone: 'Under Connection choose Tunnel, paste your Tunnel ID above; set Authentication: No authentication and click Create.',
-        s2bNew3Oauth: 'Under Connection choose Tunnel, paste your Tunnel ID above; confirm OAuth authentication and click Create.',
-        s2bEx1: 'Open Apps & Connectors and select your existing WinOwner plugin.',
-        s2bEx2: 'Verify the Tunnel ID matches the ID above (update it if changed) and click Refresh.',
-        s2bEx3: 'Open a new chat and enable the WinOwner plugin before sending the prompt.',
-        btnOpenPlugins: 'Open ChatGPT Connectors ↗',
-        s2bStep2Title: 'Send a read-only verification prompt',
-        s2bToolWait: 'Not sent yet',
-        s2bToolWaitNext: 'Ready to send',
-        s2bToolDone: 'Verified',
+        btnNoCode: 'I do not have connection codes yet',
+        btnCancelChange: 'Back',
+        s2bBadge: 'Connection ready',
+        btnChangeTunnel: 'Change connection',
+        s2bTidLbl: 'Tunnel ID',
+        s2bPluginLead: 'Open ChatGPT and attach the WinOwner app using the Tunnel ID above (or refresh your existing one).',
+        s2bOpenChatGpt: 'Open ChatGPT Connectors',
+        s2bPluginGuide: 'View illustrated step-by-step guide',
+        s2bPluginOk: 'App connected in ChatGPT',
+        s2bPromptLead: 'Send the read-only verification prompt below inside ChatGPT to finish connecting.',
         s2bTestPrompt: 'Use WinOwner to list my workspaces and check read-only computer status',
-        btnOpenChatGptPrompt: 'Open ChatGPT with test prompt ↗',
-        s2bWaitPluginTitle: 'Tunnel is running · No ChatGPT plugin connection detected yet.',
-        s2bWaitPluginDesc: 'Complete Step 1 above; WinOwner detects the handshake automatically and advances for you.',
-        s2bWaitToolTitle: 'ChatGPT plugin connected · Waiting for your first read-only tool call.',
-        s2bWaitToolDesc: 'Send the prompt in Step 2 inside ChatGPT; Setup Center advances automatically as soon as it runs.',
-        s2bConnectedTitle: 'ChatGPT connected · Advancing...',
+        s2bOpenPrompt: 'Open ChatGPT & send test prompt',
+        s2bWaitPlugin: 'Automatically watching for ChatGPT connection',
+        s2bWaitTool: 'Automatically advancing as soon as ChatGPT responds',
+        s2bConnected: 'Connection verified · Advancing...',
         btnVerifyConn: 'Check now',
-        btnVerifying: 'Checking...',
-        themeDark: 'Dark',
-        themeLight: 'Light',
+        guidePrev: 'Back',
+        guideNext: 'Next',
+        guideDone: 'Done',
         s3Title: 'Allow ChatGPT to use your computer',
-        s3Subtitle: 'Review the requested scope before confirming. You can revoke access anytime.',
+        s3Subtitle: 'Review the scope before confirming. You can revoke access anytime.',
         confirmOwnerBtn: 'Confirm Owner Access',
         denyBtn: 'Deny',
-        s3WaitTitle: 'Waiting for authorization request from ChatGPT...',
-        s3WaitDesc: 'When ChatGPT requests access to act on your computer, the summary and verification code will appear here.',
+        s3WaitTitle: 'Waiting for authorization request from ChatGPT',
+        s3WaitDesc: 'When ChatGPT requests permission to act on your computer, the summary and code appear here.',
         s3RoTitle: 'Connected in View-Only (Safe) mode',
-        s3RoDesc: 'ChatGPT can safely read information, and cannot modify files or run commands on your computer.',
+        s3RoDesc: 'ChatGPT can read information safely and cannot modify files or run commands on this PC.',
         s3BtnCheck: 'Check for requests',
-        s3BtnGoReady: 'Continue in View-Only mode',
-        s3BtnUseRo: 'Continue in View-Only mode',
+        s3BtnGoReady: 'Finish in View-Only mode',
+        s3BtnUseRo: 'Use View-Only mode',
         s3BtnSwitchControl: 'Switch to control-enabled mode',
-        consentCodeLbl: 'Verification code:',
+        consentCodeLbl: 'Verification code',
         consentAppFallback: 'ChatGPT App',
         consentScopeFolders: 'Approved folders',
         consentScopeFull: 'Full owner control',
         consentOpRead: 'Read files and inspect computer status within approved scope.',
         consentOpWrite: 'Create, edit files, or run tasks inside approved folders.',
         consentOpSafe: 'Destructive operations remain blocked by default.',
-        consentOpDestructive: 'Includes destructive or sensitive changes as requested.',
-        consentExpiryTpl: 'Expires automatically in {dur}. You can revoke or emergency-stop anytime.',
+        consentOpDestructive: 'Includes sensitive actions as requested.',
+        consentExpiryTpl: 'Expires automatically in {dur}. You can revoke anytime.',
         s4Title: 'Your computer is connected!',
         s4Subtitle: 'Open ChatGPT to start working with your computer right away.',
         s4LblConn: 'Status:',
         s4ValConn: 'Connected',
-        s4LblPerm: 'Active permission:',
+        s4LblPerm: 'Access:',
         permRead: 'Read-Only (Safe)',
-        permScoped: 'Scoped folder control',
+        permScoped: 'Scoped folders',
         permOwner: 'Owner control',
         btnOpenChatGPT: 'Open ChatGPT',
-        btnTestConn: 'Test connection',
+        btnTestConn: 'Check',
         s4TestOk: 'Connection is healthy and ChatGPT response is verified.',
-        s4TestWait: 'Connection is active; waiting for a fresh test prompt from ChatGPT.',
-        s4ExamplesTitle: 'Safe example prompts to try right now:',
-        ex1: 'Check my computer specs (CPU, RAM)',
-        ex2: 'View free disk space',
-        ex3: 'Read a file in an authorized workspace',
+        s4TestWait: 'Connection is active; waiting for a test prompt from ChatGPT.',
+        s4ExamplesTitle: 'Try in ChatGPT:',
+        ex1: 'List my authorized workspaces on this computer',
+        ex2: 'View free disk space on my computer',
         btnCopy: 'Copy',
         btnCopied: 'Copied',
-        btnRevokeInline: 'Manage / Revoke access',
+        btnRevokeInline: 'Revoke access',
         btnRevokeConfirm: 'Confirm revoke',
         btnCancel: 'Cancel',
         estopBtn: 'Emergency Stop',
         estopResetBtn: 'Reset Emergency Stop',
+        themeDark: 'Dark',
+        themeLight: 'Light',
         stRevokedTitle: 'Access has been revoked. Your computer is in View-Only mode.',
-        stRevokedAction: 'Reconnect & re-authorize',
+        stRevokedAction: 'Re-authorize',
         stWaitingAuthTitle: 'Waiting for your authorization',
         stWaitingAuthAction: 'Review request',
         stExpiredTitle: 'Authorization session expired for your safety.',
-        stExpiredAction: 'Re-authorize access',
+        stExpiredAction: 'Re-authorize',
         stEstopTitle: 'Emergency Stop is active — all control actions are paused.',
         stOfflineTitle: 'Computer is offline or local service is not responding.',
-        stOfflineRetry: 'Retry connection',
+        stOfflineRetry: 'Retry',
         stOfflineRepair: 'Auto-repair',
         stReconnectingTitle: 'Reconnecting automatically...',
         advTitle: 'Advanced Settings',
@@ -2741,7 +2434,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         thComp: 'Component',
         thStatus: 'Status',
         thDetail: 'Detail',
-        advConsole: 'Open Mode B Console (/console) ↗',
+        advConsole: 'Open Mode B Console (/console)',
         advSecLogs: 'System Logs (redacted)',
         advLoadLogs: 'Load Logs',
         advLogsEmpty: 'No log entries recorded yet.',
@@ -2762,7 +2455,6 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         advUninstallBtn: 'Uninstall',
         advUninstallConfirm: 'Confirm Uninstall',
         loginTitle: 'WinOwner Setup Center — Local Owner Sign-In',
-        loginDesc: 'Use Open-SetupCenter.cmd to sign in automatically with zero manual key entry.',
         loginLabel: 'Owner Console Secret / Admin Key',
         loginBtn: 'Sign In',
         minutesUnit: 'minutes',
@@ -2801,21 +2493,104 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       return Math.max(1, Math.round(secs / 60)) + ' ' + T('minutesUnit');
     }
 
-    function createCheckSvg() {
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('width', '14');
-      svg.setAttribute('height', '14');
+    function createIconSvg(kind) {
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('width', '15');
+      svg.setAttribute('height', '15');
       svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '2.2');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
       svg.setAttribute('aria-hidden', 'true');
-      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      path.setAttribute('d', 'M5 12.5l4.2 4.2L19 7');
-      path.setAttribute('fill', 'none');
-      path.setAttribute('stroke', 'currentColor');
-      path.setAttribute('stroke-width', '2.8');
-      path.setAttribute('stroke-linecap', 'round');
-      path.setAttribute('stroke-linejoin', 'round');
-      svg.appendChild(path);
+
+      function addEl(tag, attrs) {
+        const el = document.createElementNS(ns, tag);
+        for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+        svg.appendChild(el);
+      }
+
+      if (kind === 'check') {
+        addEl('path', { d: 'M5 12.5l4.2 4.2L19 7' });
+      } else if (kind === 'alert') {
+        addEl('circle', { cx: '12', cy: '12', r: '9' });
+        addEl('line', { x1: '12', y1: '8', x2: '12', y2: '12' });
+        addEl('line', { x1: '12', y1: '16', x2: '12.01', y2: '16' });
+      } else if (kind === 'stop') {
+        addEl('circle', { cx: '12', cy: '12', r: '9' });
+        addEl('line', { x1: '5.6', y1: '5.6', x2: '18.4', y2: '18.4' });
+      } else if (kind === 'clock') {
+        addEl('circle', { cx: '12', cy: '12', r: '9' });
+        addEl('polyline', { points: '12 7 12 12 15 14' });
+      } else if (kind === 'shield') {
+        addEl('path', { d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' });
+      } else if (kind === 'offline') {
+        addEl('path', { d: 'M1 1l22 22' });
+        addEl('path', { d: 'M16.72 11.06A10.94 10.94 0 0 1 19 12.55' });
+        addEl('path', { d: 'M5 12.55a10.94 10.94 0 0 1 5.17-2.39' });
+        addEl('line', { x1: '12', y1: '20', x2: '12.01', y2: '20' });
+      } else {
+        addEl('circle', { cx: '12', cy: '12', r: '9' });
+        addEl('line', { x1: '15', y1: '9', x2: '9', y2: '15' });
+        addEl('line', { x1: '9', y1: '9', x2: '15', y2: '15' });
+      }
       return svg;
+    }
+
+    function applyTheme(themeVal) {
+      currentTheme = themeVal === 'dark' ? 'dark' : 'light';
+      const root = document.documentElement;
+      if (currentTheme === 'dark') root.setAttribute('data-theme', 'dark');
+      else root.removeAttribute('data-theme');
+      setText('theme-toggle-lbl', currentTheme === 'dark' ? T('themeLight') : T('themeDark'));
+    }
+
+    function toggleTheme() {
+      applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+    }
+
+    function openGuideModal(groupName) {
+      guideGroup = groupName === 'plugin' ? 'plugin' : 'creds';
+      guideIndex = 0;
+      renderGuideSlide();
+      showEl('guide-modal', true);
+      document.getElementById('btn-close-guide').focus();
+    }
+
+    function closeGuideModal() {
+      showEl('guide-modal', false);
+    }
+
+    function renderGuideSlide() {
+      const list = GUIDE_SLIDES[guideGroup] || GUIDE_SLIDES.creds;
+      const idx = Math.max(0, Math.min(guideIndex, list.length - 1));
+      guideIndex = idx;
+      const slide = list[idx];
+      const isVi = currentLang === 'vi';
+      setText('guide-modal-title', isVi ? slide.titleVi : slide.titleEn);
+      setText('guide-modal-desc', isVi ? slide.descVi : slide.descEn);
+      const imgEl = document.getElementById('guide-modal-img');
+      if (imgEl) {
+        imgEl.setAttribute('src', isVi ? slide.imgVi : slide.imgEn);
+        imgEl.setAttribute('alt', isVi ? slide.titleVi : slide.titleEn);
+      }
+      const actEl = document.getElementById('guide-modal-action');
+      if (actEl) {
+        actEl.setAttribute('href', slide.url);
+        actEl.textContent = isVi ? slide.ctaVi : slide.ctaEn;
+      }
+      setText('guide-modal-counter', (idx + 1) + ' / ' + list.length);
+      const prevBtn = document.getElementById('btn-guide-prev');
+      const nextBtn = document.getElementById('btn-guide-next');
+      if (prevBtn) {
+        prevBtn.disabled = idx === 0;
+        prevBtn.textContent = T('guidePrev');
+      }
+      if (nextBtn) {
+        nextBtn.textContent = idx >= list.length - 1 ? T('guideDone') : T('guideNext');
+      }
     }
 
     function setTopProgress(active) {
@@ -2831,28 +2606,22 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         });
         if (!res.ok) return null;
         const data = await res.json().catch(() => null);
-        if (data && data.csrf_token) {
-          csrfToken = data.csrf_token;
-        }
+        if (data && data.csrf_token) csrfToken = data.csrf_token;
         return data;
       } catch (_) {
         return null;
       }
     }
 
-    // A1 Fix: Transparent CSRF resync & single retry on HTTP 403 or missing token
     async function apiCall(path, method = 'GET', body = null, _retried = false) {
       const isMutating = method !== 'GET' && method !== 'HEAD';
       if (isMutating && !csrfToken && path !== '/console/api/login' && path !== '/setup/api/local-handoff') {
         await syncCsrfFromState();
       }
       const headers = { 'Accept': 'application/json' };
-      if (csrfToken && isMutating) {
-        headers['X-CSRF-Token'] = csrfToken;
-      }
-      if (body !== null) {
-        headers['Content-Type'] = 'application/json';
-      }
+      if (csrfToken && isMutating) headers['X-CSRF-Token'] = csrfToken;
+      if (body !== null) headers['Content-Type'] = 'application/json';
+
       const res = await fetch(path, {
         method,
         headers,
@@ -2887,6 +2656,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       setText('lbl-advanced-btn', T('advBtn'));
       document.getElementById('lang-seg-vi').classList.toggle('active', currentLang === 'vi');
       document.getElementById('lang-seg-en').classList.toggle('active', currentLang === 'en');
+      setText('theme-toggle-lbl', currentTheme === 'dark' ? T('themeLight') : T('themeDark'));
 
       setText('loading-text', T('loadingText'));
       setText('s1-title', T('s1Title'));
@@ -2900,50 +2670,36 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       setText('s2-title', T('s2Title'));
       setText('s2-subtitle', T('s2Subtitle'));
       setText('s2-connecting-text', T('s2Connecting'));
+      setText('s2-stopped-title', T('s2StoppedTitle'));
+      setText('s2-stopped-desc', T('s2StoppedDesc'));
       setText('s2-error-title', T('s2ErrorTitle'));
       setText('s2-error-summary', T('viewErrDetails'));
       setText('lbl-tunnel-id', T('lblTid'));
-      setText('hint-tunnel-id', T('hintTid'));
       setText('lbl-api-key', T('lblKey'));
-      document.getElementById('input-runtime-key').placeholder = T('placeholderKey');
-      setText('hint-api-key', T('hintKey'));
       const keyInput = document.getElementById('input-runtime-key');
-      setText('btn-toggle-key-vis', keyInput.type === 'password' ? T('btnShow') : T('btnHide'));
+      if (keyInput) {
+        keyInput.placeholder = T('placeholderKey');
+        setText('btn-toggle-key-vis', keyInput.type === 'password' ? T('btnShow') : T('btnHide'));
+      }
       setText('lbl-access-mode', T('lblAccessMode'));
       setText('mode-readonly-title', T('modeRoTitle'));
-      setText('mode-readonly-desc', T('modeRoDesc'));
       setText('mode-confirm-title', T('modeConfirmTitle'));
-      setText('mode-confirm-desc', T('modeConfirmDesc'));
-      setText('tab-creds-new', T('tabCredsNew'));
-      setText('tab-creds-have', T('tabCredsHave'));
-      setText('chip-tid-2', T('chipTid2'));
-      setText('chip-tid-3', T('chipTid3'));
-      setText('chip-key-4', T('chipKey4'));
-      setText('lnk-openai-keys', T('lnkKeys'));
-      setText('lnk-openai-tunnels', T('lnkTunnels'));
+      setText('btn-open-cred-guide', T('btnNoCode'));
       setText('btn-cancel-change-tunnel', T('btnCancelChange'));
 
-      setText('s2-stopped-title', T('s2StoppedTitle'));
-      setText('s2-stopped-desc', T('s2StoppedDesc'));
       setText('s2b-badge', T('s2bBadge'));
       setText('btn-change-tunnel', T('btnChangeTunnel'));
       setText('s2b-tid-lbl', T('s2bTidLbl'));
-      setText('btn-copy-tunnel-id', T('btnCopyTid'));
-      setText('s2b-step1-title', T('s2bStep1Title'));
-      setText('tab-plugin-new', T('tabPluginNew'));
-      setText('tab-plugin-existing', T('tabPluginExisting'));
-      setText('s2b-new-1', T('s2bNew1'));
-      setText('s2b-new-2', T('s2bNew2'));
-      setText('s2b-ex-1', T('s2bEx1'));
-      setText('s2b-ex-2', T('s2bEx2'));
-      setText('s2b-ex-3', T('s2bEx3'));
-      setText('btn-open-chatgpt-plugins', T('btnOpenPlugins'));
-      setText('s2b-step2-title', T('s2bStep2Title'));
+      setText('btn-copy-tunnel-id', T('btnCopy'));
+      setText('s2b-plugin-lead', T('s2bPluginLead'));
+      setText('s2b-open-chatgpt-lbl', T('s2bOpenChatGpt'));
+      setText('btn-open-plugin-guide', T('s2bPluginGuide'));
+      setText('s2b-plugin-ok-text', T('s2bPluginOk'));
+      setText('s2b-prompt-lead', T('s2bPromptLead'));
       setText('s2b-test-prompt', T('s2bTestPrompt'));
       setText('btn-copy-verify-prompt', T('btnCopy'));
-      setText('btn-open-chatgpt-prompt', T('btnOpenChatGptPrompt'));
+      setText('s2b-open-prompt-lbl', T('s2bOpenPrompt'));
       setText('btn-verify-conn', T('btnVerifyConn'));
-      setText('theme-toggle-lbl', getEffectiveDark() ? T('themeLight') : T('themeDark'));
 
       setText('s3-title', T('s3Title'));
       setText('s3-subtitle', T('s3Subtitle'));
@@ -2958,13 +2714,11 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       setText('s4-examples-title', T('s4ExamplesTitle'));
       setText('ex-prompt-1', T('ex1'));
       setText('ex-prompt-2', T('ex2'));
-      setText('ex-prompt-3', T('ex3'));
       document.querySelectorAll('[data-copy-target]').forEach((b) => { b.textContent = T('btnCopy'); });
       setText('btn-revoke-inline', T('btnRevokeInline'));
       setText('btn-revoke-confirm', T('btnRevokeConfirm'));
       setText('btn-revoke-cancel', T('btnCancel'));
 
-      // Advanced Settings Drawer
       setText('adv-drawer-title', T('advTitle'));
       setText('adv-sec-diag', T('advSecDiag'));
       setText('btn-adv-refresh', T('advRefresh'));
@@ -2992,11 +2746,13 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       setText('btn-adv-uninstall-confirm', T('advUninstallConfirm'));
       setText('btn-adv-uninstall-cancel', T('btnCancel'));
 
-      // Login overlay
       setText('login-title', T('loginTitle'));
       setText('login-label', T('loginLabel'));
       setText('login-btn', T('loginBtn'));
 
+      if (!document.getElementById('guide-modal').classList.contains('hidden')) {
+        renderGuideSlide();
+      }
       if (latestState) renderState(latestState);
     }
 
@@ -3020,12 +2776,9 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       const pending = (st.pending_challenges || []).length;
       const ownerVerified = Boolean(st.owner_identity && st.owner_identity.verified);
       const effReady = Boolean(st.effective_permissions && st.effective_permissions.owner_control_ready);
-      const supportsId = Boolean(st.chatgpt_connection && st.chatgpt_connection.supports_verifiable_owner_identity);
-
       if (st.emergency_stop) return 4;
       if (pending > 0 && !ownerVerified) return 3;
       if (effReady || ownerVerified) return 4;
-      if (!supportsId) return 3;
       return 3;
     }
 
@@ -3035,7 +2788,6 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       if (!localOk) return 1;
       const cgVerified = Boolean(st.chatgpt_connection && st.chatgpt_connection.verified_read_tool_call);
       if (!cgVerified) return 2;
-      // Once ChatGPT is verified, user may view Step 3 or Step 4 (Step 4 honestly displays Read-Only if not escalated)
       return 4;
     }
 
@@ -3067,7 +2819,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         if (isError) {
           node.textContent = '!';
         } else if (isDone || (i === 4 && ctrlOk)) {
-          node.appendChild(createCheckSvg());
+          node.appendChild(createIconSvg('check'));
         } else {
           node.textContent = String(i);
         }
@@ -3095,7 +2847,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       box.className = 'hidden';
       box.removeAttribute('role');
 
-      function buildBanner(variant, iconText, titleText, actions, isAlert) {
+      function buildBanner(variant, iconKind, titleText, actions, isAlert) {
         box.className = 'callout ' + variant;
         if (isAlert) box.setAttribute('role', 'alert');
         else box.setAttribute('aria-live', 'polite');
@@ -3103,12 +2855,12 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         const ic = document.createElement('span');
         ic.className = 'callout-icon';
         ic.setAttribute('aria-hidden', 'true');
-        if (iconText === 'SPINNER') {
+        if (iconKind === 'SPINNER') {
           const sp = document.createElement('span');
           sp.className = 'spinner';
           ic.appendChild(sp);
         } else {
-          ic.textContent = iconText;
+          ic.appendChild(createIconSvg(iconKind));
         }
         const body = document.createElement('div');
         body.className = 'callout-body';
@@ -3135,24 +2887,24 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       }
 
       if (uiState === 'emergency_stopped') {
-        buildBanner('critical', '⛔', T('stEstopTitle'), [
+        buildBanner('critical', 'stop', T('stEstopTitle'), [
           { cls: 'btn btn-danger btn-sm', label: T('estopResetBtn'), onClick: () => runEmergencyStopToggle() }
         ], true);
       } else if (uiState === 'revoked') {
-        buildBanner('warn', '⚠', T('stRevokedTitle'), [
+        buildBanner('warn', 'alert', T('stRevokedTitle'), [
           { cls: 'btn btn-primary btn-sm', label: T('stRevokedAction'), onClick: () => { manualStepView = 3; renderState(latestState); } }
         ], false);
       } else if (uiState === 'expired') {
-        buildBanner('warn', '⏱', T('stExpiredTitle'), [
+        buildBanner('warn', 'clock', T('stExpiredTitle'), [
           { cls: 'btn btn-primary btn-sm', label: T('stExpiredAction'), onClick: () => { manualStepView = 3; renderState(latestState); } }
         ], false);
       } else if (uiState === 'offline') {
-        buildBanner('offline', '☁', T('stOfflineTitle'), [
+        buildBanner('offline', 'offline', T('stOfflineTitle'), [
           { cls: 'btn btn-primary btn-sm', label: T('stOfflineRetry'), onClick: () => refreshSetupState() },
           { cls: 'btn btn-sm', label: T('stOfflineRepair'), onClick: () => runInstallRepair() }
         ], true);
       } else if (uiState === 'waiting_authorization' && manualStepView !== null && manualStepView !== 3) {
-        buildBanner('info', '🛡', T('stWaitingAuthTitle'), [
+        buildBanner('info', 'shield', T('stWaitingAuthTitle'), [
           { cls: 'btn btn-primary btn-sm', label: T('stWaitingAuthAction'), onClick: () => { manualStepView = 3; renderState(latestState); } }
         ], false);
       } else if (uiState === 'reconnecting') {
@@ -3180,7 +2932,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         alertEl.className = 'callout danger';
         const ic = document.createElement('span');
         ic.className = 'callout-icon';
-        ic.textContent = '✕';
+        ic.appendChild(createIconSvg('x'));
         const bd = document.createElement('div');
         bd.className = 'callout-body';
         const t = document.createElement('div');
@@ -3205,87 +2957,27 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       }
     }
 
-    function setCredsTabMode(mode) {
-      credsTabMode = mode === 'have' ? 'have' : 'new';
-      const showGuide = credsTabMode === 'new';
-      const tabNew = document.getElementById('tab-creds-new');
-      const tabHave = document.getElementById('tab-creds-have');
-      if (tabNew) {
-        tabNew.classList.toggle('active', showGuide);
-        tabNew.setAttribute('aria-selected', showGuide ? 'true' : 'false');
-      }
-      if (tabHave) {
-        tabHave.classList.toggle('active', !showGuide);
-        tabHave.setAttribute('aria-selected', !showGuide ? 'true' : 'false');
-      }
-      showEl('s2a-path-tid', showGuide);
-      showEl('s2a-path-key', showGuide);
-    }
-
-    function syncStep2AValidation() {
-      const tidEl = document.getElementById('input-tunnel-id');
-      const keyEl = document.getElementById('input-runtime-key');
-      const cardTid = document.getElementById('s2a-card-tid');
-      const cardKey = document.getElementById('s2a-card-key');
-      const dot1 = document.getElementById('s2a-dot-1');
-      const dot2 = document.getElementById('s2a-dot-2');
-
-      const tid = (tidEl ? tidEl.value : '').trim().toLowerCase();
-      const tidOk = /^tunnel_(?:[a-z0-9]{32}|[a-z0-9]{4}_[a-z0-9]{32})$/.test(tid);
-      const keyOk = (keyEl ? keyEl.value : '').trim().length >= 20;
-
-      if (cardTid) cardTid.className = 'guided-step-card ' + (tidOk ? 'done' : 'active');
-      if (dot1) dot1.textContent = tidOk ? '✓' : '1';
-      if (cardKey) cardKey.className = 'guided-step-card ' + (keyOk ? 'done' : (tidOk ? 'active' : ''));
-      if (dot2) dot2.textContent = keyOk ? '✓' : '2';
-    }
-
-    function setPluginTabMode(mode) {
-      pluginTabMode = mode === 'existing' ? 'existing' : 'new';
-      const isNew = pluginTabMode === 'new';
-      const tabNew = document.getElementById('tab-plugin-new');
-      const tabEx = document.getElementById('tab-plugin-existing');
-      if (tabNew) {
-        tabNew.classList.toggle('active', isNew);
-        tabNew.setAttribute('aria-selected', isNew ? 'true' : 'false');
-      }
-      if (tabEx) {
-        tabEx.classList.toggle('active', !isNew);
-        tabEx.setAttribute('aria-selected', !isNew ? 'true' : 'false');
-      }
-      showEl('s2b-guide-new', isNew);
-      showEl('s2b-guide-existing', !isNew);
-    }
-
     function renderStep2(st, uiState) {
       const td = (st && st.tunnel_details) || {};
       const cg = (st && st.chatgpt_connection) || {};
       const tunnelConnected = Boolean(td.connected);
       const tunnelConfigured = Boolean(td.configured);
       const tunnelId = String(td.tunnel_id || '').trim();
-      const authMode = String(td.auth_mode || 'auth_none').toLowerCase();
       const handshakeOk = Boolean(cg.handshake_observed || cg.tools_list_observed || cg.verified_read_tool_call);
       const toolVerified = Boolean(cg.verified_read_tool_call);
       const isConnecting = uiState === 'connecting';
       const showForm = !tunnelConnected || forceStep2Form || isConnecting || uiState === 'connection_failed';
 
-      // Explicit 5-stage indicator (no infinite spinner ambiguity)
       let stage = 'tunnel_not_running';
-      if (uiState === 'connection_failed') {
-        stage = 'connection_failed';
-      } else if (!tunnelConnected || forceStep2Form || isConnecting) {
-        stage = 'tunnel_not_running';
-      } else if (toolVerified) {
-        stage = 'connected';
-      } else if (handshakeOk) {
-        stage = 'awaiting_tool_call';
-      } else {
-        stage = 'awaiting_plugin';
-      }
+      if (uiState === 'connection_failed') stage = 'connection_failed';
+      else if (!tunnelConnected || forceStep2Form || isConnecting) stage = 'tunnel_not_running';
+      else if (toolVerified) stage = 'connected';
+      else if (handshakeOk) stage = 'awaiting_tool_call';
+      else stage = 'awaiting_plugin';
+
       const step2El = document.getElementById('step-view-2');
       if (step2El) step2El.setAttribute('data-s2-stage', stage);
 
-      // Keep saved Tunnel ID prefilled cleanly if tunnel exists/stopped without wiping API key
       const tidInput = document.getElementById('input-tunnel-id');
       if (tidInput && tunnelId && !tidInput.value.trim()) {
         tidInput.value = tunnelId;
@@ -3293,6 +2985,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
 
       showEl('s2-form-pane', showForm);
       showEl('s2-verify-pane', !showForm);
+      setText('s2-subtitle', showForm ? T('s2Subtitle') : T('s2SubtitleReady'));
 
       if (showForm) {
         showEl('s2-connecting-banner', isConnecting);
@@ -3310,37 +3003,12 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
           : (uiState === 'connection_failed' ? T('btnRetry') : T('btnConnect'));
         tidInput.disabled = isConnecting;
         document.getElementById('input-runtime-key').disabled = isConnecting;
-        setCredsTabMode(credsTabMode);
-        syncStep2AValidation();
       } else {
         showEl('s2b-tid-bar', Boolean(tunnelId));
         setText('s2b-tunnel-id-val', tunnelId || '—');
-        setText('s2b-chip-auth', authMode === 'oauth' ? T('chipAuthOauth') : T('chipAuthNone'));
-        setText('s2b-new-3', authMode === 'oauth' ? T('s2bNew3Oauth') : T('s2bNew3AuthNone'));
-        setPluginTabMode(pluginTabMode);
 
-        const cardPlugin = document.getElementById('s2b-card-plugin');
-        const cardPrompt = document.getElementById('s2b-card-prompt');
-        const dot1 = document.getElementById('s2b-dot-1');
-        const dot2 = document.getElementById('s2b-dot-2');
-
-        if (cardPlugin) {
-          cardPlugin.className = 'guided-step-card ' + (handshakeOk ? 'done' : 'active');
-        }
-        if (dot1) dot1.textContent = handshakeOk ? '✓' : '1';
-        setPill('s2b-plugin-pill', handshakeOk ? T('s2bPluginDone') : T('s2bPluginWait'), handshakeOk ? 'green' : 'blue');
-
-        if (cardPrompt) {
-          cardPrompt.className = 'guided-step-card ' + (toolVerified ? 'done' : (handshakeOk ? 'active' : 'upcoming'));
-        }
-        if (dot2) dot2.textContent = toolVerified ? '✓' : '2';
-        if (toolVerified) {
-          setPill('s2b-tool-pill', T('s2bToolDone'), 'green');
-        } else if (handshakeOk) {
-          setPill('s2b-tool-pill', T('s2bToolWaitNext'), 'blue');
-        } else {
-          setPill('s2b-tool-pill', T('s2bToolWait'), 'neutral');
-        }
+        showEl('s2b-stage-plugin', !handshakeOk);
+        showEl('s2b-stage-prompt', handshakeOk);
 
         const promptText = currentLang === 'vi'
           ? (cg.verification_prompt_vi || T('s2bTestPrompt'))
@@ -3351,23 +3019,11 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
           deepLinkEl.setAttribute('href', 'https://chatgpt.com/?q=' + encodeURIComponent(promptText));
         }
 
-        const waitBox = document.getElementById('s2b-wait-box');
-        if (toolVerified) {
-          if (waitBox) waitBox.className = 'callout success';
-          setText('s2b-wait-icon', '✓');
-          setText('s2b-wait-text', T('s2bConnectedTitle'));
-          setText('s2b-wait-desc', '');
-        } else if (handshakeOk) {
-          if (waitBox) waitBox.className = 'callout info';
-          setText('s2b-wait-icon', '→');
-          setText('s2b-wait-text', T('s2bWaitToolTitle'));
-          setText('s2b-wait-desc', T('s2bWaitToolDesc'));
-        } else {
-          if (waitBox) waitBox.className = 'callout info';
-          setText('s2b-wait-icon', 'ℹ');
-          setText('s2b-wait-text', T('s2bWaitPluginTitle'));
-          setText('s2b-wait-desc', T('s2bWaitPluginDesc'));
-        }
+        const dot = document.getElementById('s2b-live-dot');
+        if (dot) dot.className = 'live-dot' + (toolVerified ? ' ok' : '');
+        if (toolVerified) setText('s2b-wait-text', T('s2bConnected'));
+        else if (handshakeOk) setText('s2b-wait-text', T('s2bWaitTool'));
+        else setText('s2b-wait-text', T('s2bWaitPlugin'));
       }
     }
 
@@ -3381,8 +3037,8 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         showEl('s3-empty-pane', false);
 
         for (const ch of pending) {
-          const card = document.createElement('div');
-          card.className = 'consent-card';
+          const block = document.createElement('div');
+          block.className = 'consent-block';
 
           const top = document.createElement('div');
           top.className = 'consent-top';
@@ -3413,7 +3069,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
 
           top.appendChild(appWrap);
           top.appendChild(codeWrap);
-          card.appendChild(top);
+          block.appendChild(top);
 
           const wsList = ch.requested_workspaces || [];
           if (wsList.length > 0) {
@@ -3423,9 +3079,10 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
               const chip = document.createElement('span');
               chip.className = 'chip';
               chip.textContent = wsPath;
+              chip.title = wsPath;
               chips.appendChild(chip);
             }
-            card.appendChild(chips);
+            block.appendChild(chips);
           }
 
           const ul = document.createElement('ul');
@@ -3440,36 +3097,35 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
             li.textContent = bTxt;
             ul.appendChild(li);
           }
-          card.appendChild(ul);
+          block.appendChild(ul);
 
           const exp = document.createElement('div');
           exp.style.fontSize = '12px';
           exp.style.color = 'var(--text-muted)';
           exp.textContent = T('consentExpiryTpl').replace('{dur}', formatHumanDuration(ch.requested_ttl_seconds));
-          card.appendChild(exp);
+          block.appendChild(exp);
+          container.appendChild(block);
 
-          const btnRow = document.createElement('div');
-          btnRow.className = 'btn-row';
           const btnApprove = document.createElement('button');
           btnApprove.type = 'button';
-          btnApprove.className = 'btn btn-primary';
+          btnApprove.className = 'btn btn-primary btn-full';
           btnApprove.textContent = T('confirmOwnerBtn');
           btnApprove.addEventListener('click', () => confirmOwnerAccess(
             ch.challenge_id,
             ch.requested_permission_level,
             ch.requested_workspaces
           ));
+          container.appendChild(btnApprove);
 
+          const denyRow = document.createElement('div');
+          denyRow.className = 'secondary-link-row';
           const btnDeny = document.createElement('button');
           btnDeny.type = 'button';
-          btnDeny.className = 'btn';
+          btnDeny.className = 'btn btn-link';
           btnDeny.textContent = T('denyBtn');
           btnDeny.addEventListener('click', () => denyChallenge(ch.challenge_id));
-
-          btnRow.appendChild(btnApprove);
-          btnRow.appendChild(btnDeny);
-          card.appendChild(btnRow);
-          container.appendChild(card);
+          denyRow.appendChild(btnDeny);
+          container.appendChild(denyRow);
         }
       } else {
         showEl('s3-pending-pane', false);
@@ -3477,13 +3133,11 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         const cg = (st && st.chatgpt_connection) || {};
         const isViewOnly = !cg.supports_verifiable_owner_identity || cg.last_auth_mode === 'shared_tunnel_bearer';
         if (isViewOnly) {
-          setText('s3-info-icon', 'ℹ');
           setText('s3-info-title', T('s3RoTitle'));
           setText('s3-info-desc', T('s3RoDesc'));
           setText('btn-s3-primary', T('s3BtnGoReady'));
           setText('btn-s3-secondary', T('s3BtnSwitchControl'));
         } else {
-          setText('s3-info-icon', '🛡');
           setText('s3-info-title', T('s3WaitTitle'));
           setText('s3-info-desc', T('s3WaitDesc'));
           setText('btn-s3-primary', T('s3BtnCheck'));
@@ -3542,15 +3196,13 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       const vi = st.version_info || {};
       const verStr = (vi.current_version || 'v1.2.0') + (vi.update_available ? (' -> ' + vi.latest_version) : '');
       setText('det-version', verStr);
+      setText('footer-version', 'WinOwner ' + (vi.current_version || 'v1.2.0'));
       setText('adv-version-meta', 'Version: ' + verStr + (vi.git_sha ? (' · ' + String(vi.git_sha).slice(0, 8)) : ''));
       setText('adv-guidance-box', (st.guidance && st.guidance[currentLang]) || '');
 
       const rbBtn = document.getElementById('btn-adv-rollback');
-      const rbAvail = Boolean(vi.rollback_available);
-      rbBtn.title = rbAvail ? '' : T('advRollbackNone');
-
-      const advEstop = document.getElementById('btn-adv-estop');
-      advEstop.textContent = st.emergency_stop ? T('estopResetBtn') : T('estopBtn');
+      rbBtn.title = Boolean(vi.rollback_available) ? '' : T('advRollbackNone');
+      document.getElementById('btn-adv-estop').textContent = st.emergency_stop ? T('estopResetBtn') : T('estopBtn');
     }
 
     function scheduleAutoPoll(activeStep, st) {
@@ -3565,13 +3217,9 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       const supportsId = Boolean(st.chatgpt_connection && st.chatgpt_connection.supports_verifiable_owner_identity);
 
       if (activeStep === 2 && tunnelConnected && !cgVerified && !forceStep2Form) {
-        if (!document.hidden) {
-          pollTimer = setTimeout(() => refreshSetupState({ silent: true }), 2500);
-        }
+        if (!document.hidden) pollTimer = setTimeout(() => refreshSetupState({ silent: true }), 2500);
       } else if (activeStep === 3 && cgVerified && !ownerVerified && supportsId) {
-        if (!document.hidden) {
-          pollTimer = setTimeout(() => refreshSetupState({ silent: true }), 2500);
-        }
+        if (!document.hidden) pollTimer = setTimeout(() => refreshSetupState({ silent: true }), 2500);
       } else if (uiOverrideState === 'reconnecting') {
         pollTimer = setTimeout(() => refreshSetupState({ silent: true }), 2500);
       }
@@ -3597,17 +3245,13 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       showEl('view-loading', false);
       const backendStep = determineTargetStep(st);
       const maxStep = maxAllowedStep(st);
-      if (manualStepView !== null && manualStepView > maxStep) {
-        manualStepView = null;
-      }
+      if (manualStepView !== null && manualStepView > maxStep) manualStepView = null;
       let activeStep = manualStepView !== null ? manualStepView : backendStep;
 
-      // Auto-advance Step 1 -> Step 2 cleanly once local checks pass on initial visit
       if (activeStep === 1 && backendStep >= 2 && !step1AutoAdvanced && manualStepView === null) {
         step1AutoAdvanced = true;
         activeStep = backendStep;
       }
-      // Auto-advance Step 2 -> Step 3/4 automatically as soon as real ChatGPT tool call arrives
       const cgVerifiedNow = Boolean(st && st.chatgpt_connection && st.chatgpt_connection.verified_read_tool_call);
       if (manualStepView === 2 && cgVerifiedNow && !forceStep2Form) {
         manualStepView = null;
@@ -3744,7 +3388,6 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
           runtime_api_key: apiKey,
           auth_mode: authMode
         });
-        // A1 Fix: Clear API key ONLY after apiCall succeeds (never before!)
         keyEl.value = '';
         uiOverrideState = null;
         forceStep2Form = false;
@@ -3754,7 +3397,6 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
           showAdvFeedback('success', (res.summary && (currentLang === 'vi' ? res.summary.message_vi : res.summary.message_en)) || 'OK');
         }
       } catch (e) {
-        // Key input intentionally preserved so user can retry without re-typing
         if (isReconfigure) {
           showEl('reconfig-error-alert', true);
           setText('reconfig-error-text', e.message);
@@ -3942,7 +3584,6 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
 
     function closeAdvancedDrawer() {
       showEl('advanced-drawer', false);
-      // Clear sensitive reconfigure input when closing drawer
       document.getElementById('reconfig-runtime-key').value = '';
       showEl('reconfig-error-alert', false);
     }
@@ -3967,7 +3608,6 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
-      // Wire all DOM events cleanly (zero inline event handlers)
       document.getElementById('theme-toggle-btn').addEventListener('click', toggleTheme);
       document.getElementById('lang-toggle-btn').addEventListener('click', toggleLanguage);
       document.getElementById('btn-advanced-settings').addEventListener('click', openAdvancedDrawer);
@@ -3975,9 +3615,26 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       document.getElementById('advanced-drawer').addEventListener('click', (ev) => {
         if (ev.target === ev.currentTarget) closeAdvancedDrawer();
       });
+
+      document.getElementById('btn-open-cred-guide').addEventListener('click', () => openGuideModal('creds'));
+      document.getElementById('btn-open-plugin-guide').addEventListener('click', () => openGuideModal('plugin'));
+      document.getElementById('btn-close-guide').addEventListener('click', closeGuideModal);
+      document.getElementById('guide-modal').addEventListener('click', (ev) => {
+        if (ev.target === ev.currentTarget) closeGuideModal();
+      });
+      document.getElementById('btn-guide-prev').addEventListener('click', () => {
+        if (guideIndex > 0) { guideIndex -= 1; renderGuideSlide(); }
+      });
+      document.getElementById('btn-guide-next').addEventListener('click', () => {
+        const list = GUIDE_SLIDES[guideGroup] || GUIDE_SLIDES.creds;
+        if (guideIndex >= list.length - 1) closeGuideModal();
+        else { guideIndex += 1; renderGuideSlide(); }
+      });
+
       document.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Escape' && !document.getElementById('advanced-drawer').classList.contains('hidden')) {
-          closeAdvancedDrawer();
+        if (ev.key === 'Escape') {
+          if (!document.getElementById('guide-modal').classList.contains('hidden')) closeGuideModal();
+          else if (!document.getElementById('advanced-drawer').classList.contains('hidden')) closeAdvancedDrawer();
         }
       });
 
@@ -3988,12 +3645,8 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
 
       document.getElementById('btn-s1-primary').addEventListener('click', () => {
         const localOk = Boolean(latestState && latestState.status_table && latestState.status_table.local_service === 'Ready');
-        if (!localOk) {
-          runInstallRepair();
-        } else {
-          manualStepView = 2;
-          renderState(latestState);
-        }
+        if (!localOk) runInstallRepair();
+        else { manualStepView = 2; renderState(latestState); }
       });
 
       document.getElementById('connect-form').addEventListener('submit', (ev) => {
@@ -4018,16 +3671,10 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         uiOverrideState = null;
         renderState(latestState);
       });
-      document.getElementById('tab-creds-new').addEventListener('click', () => setCredsTabMode('new'));
-      document.getElementById('tab-creds-have').addEventListener('click', () => setCredsTabMode('have'));
-      document.getElementById('input-tunnel-id').addEventListener('input', syncStep2AValidation);
-      document.getElementById('input-runtime-key').addEventListener('input', syncStep2AValidation);
       document.getElementById('btn-copy-tunnel-id').addEventListener('click', (ev) => {
         const tid = (document.getElementById('s2b-tunnel-id-val').textContent || '').trim();
         if (tid && tid !== '—') copyTextToClipboard(tid, ev.currentTarget);
       });
-      document.getElementById('tab-plugin-new').addEventListener('click', () => setPluginTabMode('new'));
-      document.getElementById('tab-plugin-existing').addEventListener('click', () => setPluginTabMode('existing'));
       document.getElementById('btn-copy-verify-prompt').addEventListener('click', (ev) => {
         copyTextToClipboard(document.getElementById('s2b-test-prompt').textContent, ev.currentTarget);
       });
@@ -4036,12 +3683,8 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       document.getElementById('btn-s3-primary').addEventListener('click', () => {
         const cg = (latestState && latestState.chatgpt_connection) || {};
         const isViewOnly = !cg.supports_verifiable_owner_identity || cg.last_auth_mode === 'shared_tunnel_bearer';
-        if (isViewOnly) {
-          manualStepView = 4;
-          renderState(latestState);
-        } else {
-          refreshSetupState();
-        }
+        if (isViewOnly) { manualStepView = 4; renderState(latestState); }
+        else refreshSetupState();
       });
       document.getElementById('btn-s3-secondary').addEventListener('click', () => {
         const cg = (latestState && latestState.chatgpt_connection) || {};
@@ -4078,7 +3721,6 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       document.getElementById('btn-revoke-confirm').addEventListener('click', runRevokeAccess);
       document.getElementById('btn-estop-footer').addEventListener('click', runEmergencyStopToggle);
 
-      // Advanced drawer controls
       document.getElementById('btn-adv-refresh').addEventListener('click', () => refreshSetupState());
       document.getElementById('btn-adv-load-logs').addEventListener('click', loadRedactedLogs);
       document.getElementById('btn-adv-copy-logs').addEventListener('click', (ev) => {
@@ -4101,7 +3743,6 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       });
       document.getElementById('btn-adv-uninstall-confirm').addEventListener('click', runUninstall);
 
-      // A1 Multi-tab CSRF resync & live state refresh on focus / visibilitychange
       window.addEventListener('focus', () => {
         syncCsrfFromState().then((st) => { if (st && st.ok) renderState(st); });
       });
@@ -4114,11 +3755,10 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         }
       });
 
-      applyTheme(currentTheme);
+      applyTheme('light');
       applyStaticTranslations();
       syncModeCardSelection();
 
-      // Local Windows-user launcher handoff (#handoff=...)
       const hashStr = window.location.hash || '';
       if (hashStr.startsWith('#handoff=')) {
         const handoffCode = decodeURIComponent(hashStr.slice('#handoff='.length)).trim();
@@ -4156,7 +3796,6 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
 </body>
 </html>
 """
-
 
 def register_setup_center_routes(
     app: FastAPI,
@@ -4475,6 +4114,27 @@ def register_setup_center_routes(
                 "X-Content-Type-Options": "nosniff",
                 "X-Frame-Options": "DENY",
                 "Referrer-Policy": "no-referrer",
+            },
+        )
+
+    @app.get("/setup/assets/{asset_name}")
+    async def setup_center_guide_asset(asset_name: str) -> Response:
+        if asset_name not in _ALLOWED_GUIDE_ASSETS:
+            return JSONResponse(status_code=404, content={"ok": False, "error": "asset_not_found"})
+        asset_path = PROJECT_ROOT / "docs" / "assets" / asset_name
+        if not asset_path.is_file() or asset_path.is_symlink():
+            return JSONResponse(status_code=404, content={"ok": False, "error": "asset_not_found"})
+        try:
+            data = asset_path.read_bytes()
+        except OSError:
+            return JSONResponse(status_code=404, content={"ok": False, "error": "asset_not_found"})
+        return Response(
+            content=data,
+            status_code=200,
+            media_type="image/png",
+            headers={
+                "Cache-Control": "private, max-age=3600",
+                "X-Content-Type-Options": "nosniff",
             },
         )
 
