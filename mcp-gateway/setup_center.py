@@ -4764,6 +4764,8 @@ def register_setup_center_routes(
                     "-RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew "
                     "-AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable; "
                     "Set-ScheduledTask -TaskName $tn -Settings $s | Out-Null; "
+                    "Stop-ScheduledTask -TaskName $tn -ErrorAction SilentlyContinue; "
+                    "Start-Sleep -Milliseconds 700; "
                     "Start-ScheduledTask -TaskName $tn"
                 )
                 proc = subprocess.run(

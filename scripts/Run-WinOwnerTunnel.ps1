@@ -27,6 +27,21 @@ try {
     if($Doctor){& $exe doctor --profile-file $profile --explain}
     else{
         Remove-Item -LiteralPath $healthUrlFile -Force -ErrorAction SilentlyContinue
+        try {
+            $yamlText=[IO.File]::ReadAllText($profile,[Text.Encoding]::UTF8)
+            $m=[regex]::Match($yamlText,'(?m)^\s*url:\s*(http://127\.0\.0\.1:\d{1,5})/mcp\s*$')
+            if($m.Success){
+                $mcpHealthUrl=$m.Groups[1].Value.TrimEnd('/')+'/health'
+                $waitDeadline=[DateTime]::UtcNow.AddSeconds(30)
+                while([DateTime]::UtcNow -lt $waitDeadline){
+                    try {
+                        $hr=Invoke-WebRequest -Uri $mcpHealthUrl -UseBasicParsing -TimeoutSec 2 -MaximumRedirection 0
+                        if($hr.StatusCode -eq 200){break}
+                    }catch{}
+                    Start-Sleep -Milliseconds 500
+                }
+            }
+        }catch{}
         & $exe run --profile-file $profile --health.listen-addr '127.0.0.1:0' --health.url-file $healthUrlFile
     }
     exit $LASTEXITCODE
