@@ -346,15 +346,15 @@ class Test01_PersonalPluginContract:
         pr_resp = client.get("/.well-known/oauth-protected-resource")
         assert pr_resp.status_code == 200
         pr_data = pr_resp.json()
-        assert pr_data["resource"] == "mcp-autonomous"
+        assert pr_data["resource"] == "http://127.0.0.1:8768/mcp"
         assert "mcp:autonomous" in pr_data["scopes_supported"]
 
         # 2. GET /.well-known/oauth-authorization-server
         as_resp = client.get("/.well-known/oauth-authorization-server")
         assert as_resp.status_code == 200
         as_data = as_resp.json()
-        assert as_data["authorization_endpoint"] == "/oauth/authorize"
-        assert as_data["token_endpoint"] == "/oauth/token"
+        assert as_data["authorization_endpoint"].endswith("/oauth/authorize")
+        assert as_data["token_endpoint"].endswith("/oauth/token")
         assert "authorization_code" in as_data["grant_types_supported"]
         assert "refresh_token" in as_data["grant_types_supported"]
         assert "S256" in as_data["code_challenge_methods_supported"]

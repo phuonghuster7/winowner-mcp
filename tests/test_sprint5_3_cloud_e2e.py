@@ -231,16 +231,17 @@ class TestPart1_DedicatedCloudSafeLoopbackAdapter:
         pr_resp = client.get("/.well-known/oauth-protected-resource")
         assert pr_resp.status_code == 200, pr_resp.text
         pr_data = pr_resp.json()
-        assert pr_data["resource"] == "mcp-autonomous"
-        assert "/oauth/token" in pr_data["authorization_servers"]
+        assert pr_data["resource"] == "http://127.0.0.1:8768/mcp"
+        assert pr_data["authorization_servers"] == ["http://127.0.0.1:8768"]
         assert "mcp:autonomous" in pr_data["scopes_supported"]
 
         # 3. GET /.well-known/oauth-authorization-server
         as_resp = client.get("/.well-known/oauth-authorization-server")
         assert as_resp.status_code == 200, as_resp.text
         as_data = as_resp.json()
-        assert as_data["issuer"] == "windows-mcp-gateway-autonomous-adapter"
-        assert as_data["token_endpoint"] == "/oauth/token"
+        assert as_data["issuer"] == "http://127.0.0.1:8768"
+        assert as_data["service_name"] == "windows-mcp-gateway-autonomous-adapter"
+        assert as_data["token_endpoint"] == "http://127.0.0.1:8768/oauth/token"
         assert "client_credentials" in as_data["grant_types_supported"]
         assert "mcp:autonomous" in as_data["scopes_supported"]
 

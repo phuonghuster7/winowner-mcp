@@ -465,26 +465,28 @@ class TestSprint55_OAuthSecurityAudit:
         # Only "code" supported (no implicit "token" grant)
         assert meta["response_types_supported"] == ["code"]
 
-        # Endpoints must have both canonical and absolute URL fields
-        assert meta["authorization_endpoint"] == "/oauth/authorize"
+        # Endpoints must use full RFC 8414 URLs matching issuer_url
+        assert meta["authorization_endpoint"] == f"{meta['issuer_url']}/oauth/authorize"
         assert meta["authorization_endpoint_url"].endswith("/oauth/authorize")
-        assert meta["token_endpoint"] == "/oauth/token"
+        assert meta["token_endpoint"] == f"{meta['issuer_url']}/oauth/token"
         assert meta["token_endpoint_url"].endswith("/oauth/token")
-        assert meta["revocation_endpoint"] == "/oauth/revoke"
+        assert meta["revocation_endpoint"] == f"{meta['issuer_url']}/oauth/revoke"
         assert meta["revocation_endpoint_url"].endswith("/oauth/revoke")
-        assert meta["registration_endpoint"] == "/oauth/register"
+        assert meta["registration_endpoint"] == f"{meta['issuer_url']}/oauth/register"
         assert meta["registration_endpoint_url"].endswith("/oauth/register")
 
         # Reachability flag reflects lack of external HTTPS issuer by default
         assert meta["browser_oauth_reachable_via_private_tunnel"] is False
         assert meta["private_tunnel_auth_mode"] == "bearer_header_injection_or_external_https_idp"
 
-        # Protected resource metadata
-        pr_res = client.get("/.well-known/oauth-protected-resource")
-        assert pr_res.status_code == 200
-        pr_meta = pr_res.json()
-        assert pr_meta["resource"] == "mcp-autonomous"
-        assert "mcp:autonomous" in pr_meta["scopes_supported"]
+        # Protected resource metadata must also return 200 OK for non-TestClient callers (real tunnel-client / openai-mcp)
+        for hdr in ({}, {"User-Agent": "openai-mcp/1.0"}):
+            pr_res = client.get("/.well-known/oauth-protected-resource/mcp", headers=hdr)
+            assert pr_res.status_code == 200
+            pr_meta = pr_res.json()
+            assert pr_meta["resource"].endswith("/mcp")
+            assert pr_meta["authorization_servers"] == [meta["issuer_url"]]
+            assert "mcp:autonomous" in pr_meta["scopes_supported"]
 
     # =========================================================================
     # 6. Complete PKCE S256 Flow & Durable Revocation Pipeline

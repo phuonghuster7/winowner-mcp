@@ -3549,27 +3549,23 @@ def register_oauth_endpoints(
             base = f"http://127.0.0.1:{eff_port}"
         return base, None, False
 
+    issuer_base, _, _ = _resolve_issuer_base()
+    app.state.oauth_issuer_base = issuer_base
+
     @app.get("/.well-known/oauth-protected-resource")
     @app.get("/.well-known/oauth-protected-resource/mcp")
     @app.get("/.well-known/oauth-protected-resource/mcp/autonomous")
     async def oauth_protected_resource(request: Request) -> Response:
-        base_url, _, is_reachable = _resolve_issuer_base()
-        ua = request.headers.get("user-agent", "").lower()
-        force_advertise = os.getenv("MCP_ADVERTISE_LOCAL_OAUTH_METADATA", "").strip().lower() in ("1", "true", "yes")
-        if not is_reachable and not force_advertise and not ua.startswith("testclient"):
-            return JSONResponse(
-                status_code=404,
-                content={
-                    "error": "not_found",
-                    "error_description": "OAuth Protected Resource Metadata is not advertised over private noauth tunnel without an external HTTPS issuer.",
-                },
-            )
+        base_url, _, _ = _resolve_issuer_base()
+        metadata_prefix = "/.well-known/oauth-protected-resource"
+        resource_suffix = request.url.path.removeprefix(metadata_prefix)
+        resource_uri = f"{base_url}{resource_suffix}" if resource_suffix else default_resource_uri
         return JSONResponse(
             status_code=200,
             content={
-                "resource": "mcp-autonomous",
-                "resource_uri": default_resource_uri,
-                "authorization_servers": [base_url, "/oauth/token", f"{base_url}/oauth/token"],
+                "resource": resource_uri,
+                "resource_uri": resource_uri,
+                "authorization_servers": [base_url],
                 "scopes_supported": [
                     "mcp:autonomous",
                     "mcp:tasks:write",
@@ -3587,16 +3583,17 @@ def register_oauth_endpoints(
     async def oauth_authorization_server() -> dict[str, Any]:
         base_url, external_https_issuer, is_reachable = _resolve_issuer_base()
         return {
-            "issuer": issuer,
+            "issuer": base_url,
+            "service_name": issuer,
             "issuer_url": base_url,
             "issuer_https": external_https_issuer,
-            "authorization_endpoint": "/oauth/authorize",
+            "authorization_endpoint": f"{base_url}/oauth/authorize",
             "authorization_endpoint_url": f"{base_url}/oauth/authorize",
-            "token_endpoint": "/oauth/token",
+            "token_endpoint": f"{base_url}/oauth/token",
             "token_endpoint_url": f"{base_url}/oauth/token",
-            "revocation_endpoint": "/oauth/revoke",
+            "revocation_endpoint": f"{base_url}/oauth/revoke",
             "revocation_endpoint_url": f"{base_url}/oauth/revoke",
-            "registration_endpoint": "/oauth/register",
+            "registration_endpoint": f"{base_url}/oauth/register",
             "registration_endpoint_url": f"{base_url}/oauth/register",
             "grant_types_supported": ["authorization_code", "refresh_token", "client_credentials"],
             "response_types_supported": ["code"],
@@ -6125,9 +6122,18 @@ def create_gateway_http_app(
             require_auth=app.state.require_autonomous_auth,
         )
         if not ok:
+            issuer_base = str(
+                getattr(app.state, "oauth_issuer_base", "")
+                or f"http://127.0.0.1:{int(getattr(app.state, 'bound_port', 8768) or 8768)}"
+            ).rstrip("/")
+            metadata_url = f"{issuer_base}/.well-known/oauth-protected-resource{request.url.path}"
             extra_hdrs = (
                 {
-                    "WWW-Authenticate": 'Bearer realm="mcp-autonomous", resource_metadata="/.well-known/oauth-protected-resource", scope="mcp:autonomous"'
+                    "WWW-Authenticate": (
+                        'Bearer realm="mcp-autonomous", '
+                        f'resource_metadata="{metadata_url}", '
+                        'scope="mcp:autonomous"'
+                    )
                 }
                 if auth_status == 401
                 else None

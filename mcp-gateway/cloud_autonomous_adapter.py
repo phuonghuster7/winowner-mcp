@@ -508,17 +508,32 @@ def create_cloud_autonomous_adapter_app(
     # MCP Handlers (/mcp and /mcp/autonomous)
     # ------------------------------------------------------------------
     def authenticate(request: Request, req_id: Any = None) -> tuple[str, Response | None]:
+        issuer_base = str(getattr(app.state, "oauth_issuer_base", "") or f"http://127.0.0.1:{effective_port}").rstrip("/")
+        metadata_url = f"{issuer_base}/.well-known/oauth-protected-resource{request.url.path}"
+        www_auth_hdr = {
+            "WWW-Authenticate": (
+                'Bearer realm="mcp-autonomous", '
+                f'resource_metadata="{metadata_url}", '
+                'scope="mcp:autonomous"'
+            )
+        }
         authorization = request.headers.get("authorization", "")
         scheme, _, credential = authorization.partition(" ")
         if scheme.lower() != "bearer" or not credential.strip():
             return "", _jsonrpc_auth_error_response(
                 status_code=401, req_id=req_id, code=-32001,
                 message="Bearer authentication is required",
-                headers={"WWW-Authenticate": 'Bearer realm="mcp-autonomous", resource_metadata="/.well-known/oauth-protected-resource", scope="mcp:autonomous"'},
+                headers=www_auth_hdr,
             )
         ok, identity, status, error = _authenticate_autonomous_caller(request, app, gw, require_auth=True)
         if not ok:
-            return "", _jsonrpc_auth_error_response(status_code=status, req_id=req_id, code=-32001 if status == 401 else -32003, message=error)
+            return "", _jsonrpc_auth_error_response(
+                status_code=status,
+                req_id=req_id,
+                code=-32001 if status == 401 else -32003,
+                message=error,
+                headers=www_auth_hdr if status == 401 else None,
+            )
         return identity, None
 
     def validate_session(

@@ -2171,7 +2171,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
               <span class="inline-guide-label" id="s3-guide-lbl">Cài đặt xác thực &amp; quyền trong ChatGPT</span>
             </div>
             <button type="button" class="inline-guide-figure" id="s3-guide-btn" aria-label="Phóng to ảnh hướng dẫn">
-              <img id="s3-guide-img" src="/setup/assets/guide-04-vi.png" alt="Hướng dẫn xác thực và cấp quyền plugin" />
+              <img id="s3-guide-img" src="/setup/assets/guide-03-vi.png" alt="Hướng dẫn chọn Authentication OAuth khi tạo plugin" />
               <span class="inline-guide-zoom">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                 <span id="s3-guide-zoom-txt">Phóng to</span>
@@ -2478,14 +2478,14 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         ctaEn: 'Open ChatGPT Plugins'
       },
       auth: {
-        imgVi: '/setup/assets/guide-04-vi.png',
-        imgEn: '/setup/assets/guide-04-en.png',
-        titleVi: 'Cài đặt xác thực & quyền trong ChatGPT',
-        titleEn: 'Configure Authentication & Permissions in ChatGPT',
-        descVi: 'Để dùng quyền ghi hoặc điều khiển theo xác nhận, chuyển plugin sang xác thực OAuth tại chatgpt.com/plugins, đăng nhập và quay lại đây bấm Phê duyệt. Mục Permissions chỉ điều chỉnh số lần hỏi xác nhận.',
-        descEn: 'For write or owner-confirmed actions, switch the plugin to OAuth at chatgpt.com/plugins, sign in, and return here to approve once. Permissions only adjusts confirmation prompt frequency.',
+        imgVi: '/setup/assets/guide-03-vi.png',
+        imgEn: '/setup/assets/guide-03-en.png',
+        titleVi: 'Chọn Authentication: OAuth khi tạo hoặc cài lại plugin',
+        titleEn: 'Select Authentication: OAuth When Adding Plugin',
+        descVi: 'Lưu ý: Mục Permission > Allow all chỉ giảm số lần hỏi xác nhận và KHÔNG bật OAuth. Nếu plugin đang hiển thị "Authorization used: None", hãy gỡ/tạo plugin mới trong ChatGPT Plugins và đổi ô Authentication (bước 4 trong ảnh) sang OAuth rồi đăng nhập.',
+        descEn: 'Note: Permission > Allow all only reduces confirmation popups and does NOT enable OAuth. If your plugin shows "Authorization used: None", recreate it in ChatGPT Plugins and set Authentication (step 4) to OAuth, then sign in.',
         url: 'https://chatgpt.com/plugins',
-        ctaVi: 'Mở cài đặt ChatGPT Plugins',
+        ctaVi: 'Mở trang kết nối ChatGPT',
         ctaEn: 'Open ChatGPT Plugins'
       }
     };
@@ -2539,7 +2539,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         guideDoneLbl: 'Đã nhập đủ Tunnel ID và API Key',
         guideExpandBtn: 'Xem lại ảnh',
         s2bGuideLbl: 'Vị trí nút trên trang ChatGPT Plugins',
-        s3GuideLbl: 'Cài đặt xác thực & quyền trong ChatGPT',
+        s3GuideLbl: 'Chọn Authentication: OAuth khi tạo plugin (Allow all không phải OAuth)',
         btnCancelChange: 'Quay lại',
         s2bBadge: 'Đường truyền sẵn sàng',
         btnChangeTunnel: 'Đổi mã kết nối',
@@ -2568,7 +2568,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         confirmOwnerBtn: 'Xác nhận cấp quyền chủ máy',
         denyBtn: 'Từ chối',
         s3WaitTitle: 'Đang chờ xác nhận đăng nhập từ ChatGPT',
-        s3WaitDesc: 'Mở ChatGPT Plugins, bật OAuth cho WinOwner và đăng nhập. Yêu cầu phê duyệt sẽ tự hiện tại đây.',
+        s3WaitDesc: 'Bật "Allow all" KHÔNG phải OAuth. Nếu ghi "Authorization used: None", hãy tạo plugin mới và chọn Authentication: OAuth.',
         s3RoSavedTitle: 'Tái sử dụng mã kết nối đã lưu — không cần cài đặt lại',
         s3RoSavedDesc: 'WinOwner sẽ dùng lại Tunnel ID và API Key đã lưu để bật chế độ xác thực chủ máy (OAuth), sau đó giữ một lần phê duyệt quyền ngay tại đây.',
         s3RoNoSavedTitle: 'Chưa có mã kết nối đầy đủ trên máy',
@@ -2708,7 +2708,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         guideDoneLbl: 'Tunnel ID and API Key filled',
         guideExpandBtn: 'Show guide',
         s2bGuideLbl: 'Where to click in ChatGPT Plugins',
-        s3GuideLbl: 'Authentication & permissions in ChatGPT',
+        s3GuideLbl: 'Select Authentication: OAuth when adding plugin (not Allow all)',
         btnCancelChange: 'Back',
         s2bBadge: 'Connection ready',
         btnChangeTunnel: 'Change connection',
@@ -2737,7 +2737,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         confirmOwnerBtn: 'Confirm Owner Access',
         denyBtn: 'Deny',
         s3WaitTitle: 'Waiting for OAuth sign-in from ChatGPT',
-        s3WaitDesc: 'Open ChatGPT Plugins, switch WinOwner to OAuth and sign in. Your approval prompt appears here automatically.',
+        s3WaitDesc: '"Allow all" is NOT OAuth. If it says "Authorization used: None", create a new plugin and select Authentication: OAuth.',
         s3RoSavedTitle: 'Saved connection reused — no reinstall needed',
         s3RoSavedDesc: 'WinOwner will reuse your saved Tunnel ID and API Key to switch to OAuth account mode, then show one clear approval step right here.',
         s3RoNoSavedTitle: 'Saved connection codes incomplete',
