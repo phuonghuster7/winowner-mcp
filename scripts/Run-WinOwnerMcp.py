@@ -15,6 +15,7 @@ import runpy
 import shutil
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
@@ -670,10 +671,138 @@ def build_setup_center_action_hooks(
             "message_vi": "Đã hoàn tất khôi phục nguyên tử có xác minh; khóa bí mật và cơ sở dữ liệu ủy quyền chủ sở hữu được giữ nguyên.",
         }
 
+    def _restart_tunnel_task() -> dict[str, Any]:
+        if os.name == "nt":
+            task_name = f"WinOwnerTunnel-{int(port)}"
+            ps_script = (
+                "$ErrorActionPreference='Stop'; "
+                f"$tn='{task_name}'; "
+                "$existing=Get-ScheduledTask -TaskName $tn -ErrorAction SilentlyContinue; "
+                "if(-not $existing){ throw 'saved_tunnel_task_missing: Tunnel background task is not registered.' }; "
+                "$s=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Seconds 0) "
+                "-RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew "
+                "-AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable; "
+                "Set-ScheduledTask -TaskName $tn -Settings $s | Out-Null; "
+                "Stop-ScheduledTask -TaskName $tn -ErrorAction SilentlyContinue; "
+                "Start-Sleep -Milliseconds 700; "
+                "Start-ScheduledTask -TaskName $tn"
+            )
+            proc = run_fn(
+                ["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps_script],
+                cwd=str(base_root),
+                capture_output=True,
+                text=True,
+                timeout=20,
+                check=False,
+            )
+            rc = int(getattr(proc, "returncode", 1))
+            if rc != 0:
+                detail = _extract_powershell_error_summary(
+                    str(getattr(proc, "stdout", "") or ""),
+                    str(getattr(proc, "stderr", "") or ""),
+                    rc,
+                    default_prefix="Restart-WinOwnerTunnel",
+                )
+                raise RuntimeError(f"Failed to restart tunnel task ({rc}): {detail}")
+        if str(base_root / "mcp-gateway") not in sys.path:
+            sys.path.insert(0, str(base_root / "mcp-gateway"))
+        from setup_center import _default_tunnel_probe
+
+        deadline = time.monotonic() + 20.0
+        probe_res = _default_tunnel_probe(base_root, port=int(port))
+        while time.monotonic() < deadline and not probe_res.get("connected"):
+            time.sleep(0.5)
+            probe_res = _default_tunnel_probe(base_root, port=int(port))
+        if not probe_res.get("connected"):
+            raise RuntimeError(f"tunnel_restart_failed: {probe_res.get('status_code', 'TUNNEL_NOT_READY')}")
+        return probe_res
+
+    def _protect_secret_acl(path: Path) -> None:
+        if os.name != "nt":
+            return
+        user_id = os.environ.get("USERNAME", "").strip()
+        domain = os.environ.get("USERDOMAIN", "").strip()
+        principal = f"{domain}\\{user_id}" if (domain and user_id) else user_id
+        if not principal:
+            return
+        run_fn(
+            ["icacls.exe", str(path), "/inheritance:r", "/grant:r", f"{principal}:(F)", "SYSTEM:(F)"],
+            cwd=str(base_root),
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+
+    def _apply_tunnel_owner_token(payload: dict[str, Any]) -> dict[str, Any]:
+        tunnel_id = str(payload.get("tunnel_id") or "").strip().lower()
+        bearer_token = str(payload.get("bearer_token") or "").strip()
+        try:
+            if not _TUNNEL_ID_RE.match(tunnel_id):
+                raise RuntimeError("Invalid OpenAI Tunnel ID format")
+            if not bearer_token.startswith("mcp_oat_") or len(bearer_token) < 40:
+                raise RuntimeError("Invalid signed OAuth owner token format")
+
+            profile_file = base_root / "runtime" / "tunnel" / "winowner.yaml"
+            local_key_file = base_root / "runtime" / "secrets" / "tunnel_mcp_auth_header.key"
+            yaml_text = profile_file.read_text(encoding="utf-8", errors="replace") if profile_file.is_file() else ""
+            if (not profile_file.is_file()) or ("extra_headers:" not in yaml_text):
+                _run_connect_script(
+                    {
+                        "tunnel_id": tunnel_id,
+                        "runtime_api_key": "",
+                        "reuse_saved_credentials": True,
+                        "auth_mode": "auth_none",
+                    },
+                    force_reconfigure=True,
+                )
+
+            if local_key_file.is_symlink():
+                raise RuntimeError("Refusing symlink tunnel auth header secret file")
+            local_key_file.parent.mkdir(parents=True, exist_ok=True)
+            tmp_file = local_key_file.with_suffix(".key.tmp")
+            tmp_file.write_text(f"Bearer {bearer_token}", encoding="utf-8")
+            os.replace(tmp_file, local_key_file)
+            _protect_secret_acl(local_key_file)
+        finally:
+            bearer_token = ""
+
+        _restart_tunnel_task()
+        return {
+            "action": "apply_tunnel_owner_token",
+            "tunnel_id": tunnel_id,
+            "auth_mode": "auth_none",
+            "status": "TUNNEL_READY",
+            "readyz_ok": True,
+        }
+
+    def _restore_tunnel_readonly_token(_payload: dict[str, Any]) -> dict[str, Any]:
+        gw_key_file = base_root / "runtime" / "secrets" / "gateway_caller.token"
+        local_key_file = base_root / "runtime" / "secrets" / "tunnel_mcp_auth_header.key"
+        profile_file = base_root / "runtime" / "tunnel" / "winowner.yaml"
+        if gw_key_file.is_file() and not gw_key_file.is_symlink() and not local_key_file.is_symlink():
+            gw_token = gw_key_file.read_text(encoding="utf-8").strip()
+            if gw_token:
+                tmp_file = local_key_file.with_suffix(".key.tmp")
+                tmp_file.write_text(f"Bearer {gw_token}", encoding="utf-8")
+                os.replace(tmp_file, local_key_file)
+                _protect_secret_acl(local_key_file)
+                if profile_file.is_file() and ("extra_headers:" in profile_file.read_text(encoding="utf-8", errors="replace")):
+                    try:
+                        _restart_tunnel_task()
+                    except Exception:
+                        pass
+        return {
+            "action": "restore_tunnel_readonly_token",
+            "status": "TUNNEL_READONLY_RESTORED",
+        }
+
     return {
         "install_repair": _run_install_repair,
         "connect_chatgpt": lambda payload: _run_connect_script(payload, force_reconfigure=False),
         "reconfigure_tunnel": lambda payload: _run_connect_script(payload, force_reconfigure=True),
+        "apply_tunnel_owner_token": _apply_tunnel_owner_token,
+        "restore_tunnel_readonly_token": _restore_tunnel_readonly_token,
         "check_updates": _run_check_updates,
         "uninstall": _run_uninstall,
         "rollback": _run_rollback,

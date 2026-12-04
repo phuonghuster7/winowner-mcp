@@ -1793,5 +1793,122 @@ def test_final_ux_refinement_upgrade_accordions_session_logs_and_release_identit
         shutil.rmtree(env["td"], ignore_errors=True)
 
 
+def test_grant_local_tunnel_owner_for_nonauth_plugin_and_revoke():
+    """Verify 1-click local Owner grant for private Non-Auth ChatGPT tunnels, MCP execution, and durable revoke."""
+    env = _build_dual_surface_env(profile="read_only")
+    try:
+        tid = "tunnel_6b090f51a7a08191b0fa6f3df8deff57"
+        captured: dict[str, Any] = {"tokens": [], "restored": 0}
+        probe_state = {
+            "connected": True,
+            "configured": True,
+            "readyz_ok": True,
+            "status_code": "TUNNEL_READY",
+            "tunnel_id": tid,
+            "auth_mode": "auth_none",
+            "saved_credentials_present": True,
+        }
+
+        def _fake_apply(payload: dict[str, Any]) -> dict[str, Any]:
+            captured["tokens"].append(str(payload.get("bearer_token") or ""))
+            return {"action": "apply_tunnel_owner_token", "tunnel_id": payload["tunnel_id"], "status": "TUNNEL_READY"}
+
+        def _fake_restore(_payload: dict[str, Any]) -> dict[str, Any]:
+            captured["restored"] += 1
+            return {"action": "restore_tunnel_readonly_token", "status": "TUNNEL_READONLY_RESTORED"}
+
+        app = create_web_console_app(
+            gateway=env["gw"],
+            owner_password=TEST_CONSOLE_SECRET,
+            oauth_persistence=env["adapter_client"].app.state.oauth_persistence,
+            oauth_signing_key=TEST_OAUTH_SIGNING_KEY,
+            owner_admin_token=TEST_OWNER_ADMIN_TOKEN,
+            db_path=env["paths"].oauth_db_path,
+            setup_action_hooks={
+                "tunnel_probe": lambda: dict(probe_state),
+                "apply_tunnel_owner_token": _fake_apply,
+                "restore_tunnel_readonly_token": _fake_restore,
+            },
+        )
+        c_client = TestClient(app)
+        a_client: TestClient = env["adapter_client"]
+
+        # 1. Auth + CSRF gates enforced
+        assert c_client.post("/setup/api/actions/grant-local-tunnel-owner", json={"permission_level": "OWNER"}).status_code == 401
+        csrf = _login_setup_center(c_client)
+        assert c_client.post("/setup/api/actions/grant-local-tunnel-owner", json={"permission_level": "OWNER"}).status_code == 403
+        assert c_client.post("/setup/api/actions/grant-local-tunnel-owner", headers={"X-CSRF-Token": csrf}, json={"permission_level": "INVALID"}).status_code == 400
+
+        # 2. Record read-only tool call first, then grant OWNER for Non-Auth tunnel
+        env["adapter_client"].app.state.oauth_persistence.record_verified_read_tool_call(
+            client_id="shared_tunnel_bearer",
+            auth_method="shared_tunnel_bearer",
+            tool_name="agent_list_tasks",
+        )
+        res = c_client.post(
+            "/setup/api/actions/grant-local-tunnel-owner",
+            headers={"X-CSRF-Token": csrf},
+            json={"permission_level": "OWNER"},
+        )
+        assert res.status_code == 200, res.text
+        data = res.json()
+        assert "mcp_oat_" not in json.dumps(data)
+        assert len(captured["tokens"]) == 1
+        minted = captured["tokens"][0]
+        assert minted.startswith("mcp_oat_")
+
+        snap = data["state_snapshot"]
+        assert snap["state"] == "OWNER_CONTROL_READY"
+        assert snap["owner_identity"]["verified"] is True
+        assert snap["effective_permissions"]["level"] == "OWNER"
+
+        # 3. Verify minted owner token executes MCP initialize + read + write cleanly on adapter
+        hdrs = _mcp_init_and_headers(a_client, minted)
+        w_file = Path(env["ws"]) / "nonauth_owner_check.txt"
+        w_res = a_client.post(
+            "/mcp",
+            headers=hdrs,
+            json={
+                "jsonrpc": "2.0",
+                "id": 9,
+                "method": "tools/call",
+                "params": {
+                    "name": "agent_write_file",
+                    "arguments": {
+                        "workspace_root": str(env["ws"]),
+                        "path": "nonauth_owner_check.txt",
+                        "content": "verified owner via non-auth tunnel",
+                        "expected_sha256": "missing",
+                    },
+                },
+            },
+        )
+        assert w_res.status_code == 200 and w_res.json()["result"]["isError"] is False
+        assert w_file.read_text(encoding="utf-8") == "verified owner via non-auth tunnel"
+
+        # 4. Revoke access -> restores read-only tunnel header and invalidates previously minted token!
+        rev = c_client.post("/setup/api/actions/revoke-access", headers={"X-CSRF-Token": csrf}, json={"revoke_all": True})
+        assert rev.status_code == 200, rev.text
+        assert captured["restored"] == 1
+        rev_snap = rev.json()["state_snapshot"]
+        assert rev_snap["effective_permissions"]["level"] == "READ"
+        assert rev_snap["owner_identity"]["verified"] is False
+
+        denied_after = a_client.post(
+            "/mcp",
+            headers=hdrs,
+            json={"jsonrpc": "2.0", "id": 10, "method": "tools/list", "params": {}},
+        )
+        assert denied_after.status_code in (401, 403), f"Revoked token should be rejected: {denied_after.text}"
+
+        # 5. UI markers + node --check
+        html = c_client.get("/setup").text
+        for m in ('id="s3-perm-owner"', 'id="s3-perm-scoped"', 'id="btn-s3-oauth-advanced"', "/setup/api/actions/grant-local-tunnel-owner"):
+            assert m in html, f"Missing Non-Auth Step 3 marker: {m}"
+    finally:
+        shutil.rmtree(env["td"], ignore_errors=True)
+
+
+
 
 

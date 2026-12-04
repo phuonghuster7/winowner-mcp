@@ -333,6 +333,8 @@ def test_real_setup_center_action_hooks_no_mock_fallbacks(tmp_path: Path):
         "install_repair",
         "connect_chatgpt",
         "reconfigure_tunnel",
+        "apply_tunnel_owner_token",
+        "restore_tunnel_readonly_token",
         "check_updates",
         "uninstall",
         "rollback",
