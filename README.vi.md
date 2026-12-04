@@ -113,13 +113,12 @@ Tiếp theo, chạy `Connect-ChatGPT.cmd` trong `%LOCALAPPDATA%\WinOwnerMCP\v1.2
 
 [Tài liệu quản lý quyền ứng dụng trong ChatGPT](https://help.openai.com/en/articles/20001495-managing-app-permissions-in-chatgpt)
 
-![Bước 4 — Quyền plugin (tùy chọn): chỉnh thông báo xác nhận của ChatGPT và lưu ý rủi ro khi chọn Allow all tools](docs/assets/guide-04-vi.png)
+![Bước 4 — Chọn Authentication là OAuth khi tạo hoặc gắn lại plugin để dùng quyền Scoped hoặc Owner có xác minh](docs/assets/guide-04-vi.png)
 
-Bước này là **tùy chọn và không bắt buộc để kết nối**.
+Bước này là **tùy chọn nếu chỉ dùng chế độ Chỉ đọc, và bắt buộc khi nâng lên `Scoped` / `Owner`**.
 
-1. **Mở phần cài đặt plugin:** vào `Plugin settings > winowner-mcp`.
-2. **Mở Permissions:** chọn chế độ khi nào ChatGPT cần hỏi xác nhận trước khi gọi tool (`Always ask`, `Allow read-only tools`, `Allow low-risk tools`, hoặc `Allow all tools`).
-3. **Ưu tiên giữ xác nhận cho thao tác nhạy cảm:** nên chọn `Allow read-only tools` hoặc `Allow low-risk tools`. Dù ảnh minh họa chỉ cách chọn `Allow all tools` nếu muốn ít bị hỏi hơn, lựa chọn đó mang **rủi ro cao (`Elevated risk`)** và **không cấp quyền owner phía backend**.
+1. **Chọn OAuth để mở khóa quyền ghi/điều khiển:** khi gắn hoặc tạo lại plugin cho quyền `Scoped` hoặc `Owner`, chọn **Authentication** là **OAuth** (bước 4 trong ảnh), sau đó đăng nhập và bấm xác nhận một lần trên WinOwner Setup Center.
+2. **Tùy chọn thông báo trên ChatGPT:** trong `Plugin settings > winowner-mcp > Permissions`, bạn có thể chỉnh tần suất ChatGPT hỏi lại khi gọi công cụ (`Always ask`, `Allow read-only tools`, `Allow low-risk tools`, hoặc `Allow all tools`). Nên ưu tiên giữ xác nhận cho thao tác thay đổi dữ liệu.
 
 **Phê duyệt của ChatGPT và quyền của backend là hai lớp độc lập:** thiết lập trên ChatGPT chỉ kiểm soát việc hỏi xác nhận ở giao diện chat. Backend WinOwner và Windows tự kiểm tra độc lập danh tính, OAuth owner delegation, capability grant và chính sách workspace trên từng request. Chọn `Allow all tools` không thể vượt qua kiểm tra phía backend.
 

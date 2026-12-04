@@ -734,48 +734,6 @@ def build_setup_center_action_hooks(
             check=False,
         )
 
-    def _apply_tunnel_owner_token(payload: dict[str, Any]) -> dict[str, Any]:
-        tunnel_id = str(payload.get("tunnel_id") or "").strip().lower()
-        bearer_token = str(payload.get("bearer_token") or "").strip()
-        try:
-            if not _TUNNEL_ID_RE.match(tunnel_id):
-                raise RuntimeError("Invalid OpenAI Tunnel ID format")
-            if not bearer_token.startswith("mcp_oat_") or len(bearer_token) < 40:
-                raise RuntimeError("Invalid signed OAuth owner token format")
-
-            profile_file = base_root / "runtime" / "tunnel" / "winowner.yaml"
-            local_key_file = base_root / "runtime" / "secrets" / "tunnel_mcp_auth_header.key"
-            yaml_text = profile_file.read_text(encoding="utf-8", errors="replace") if profile_file.is_file() else ""
-            if (not profile_file.is_file()) or ("extra_headers:" not in yaml_text):
-                _run_connect_script(
-                    {
-                        "tunnel_id": tunnel_id,
-                        "runtime_api_key": "",
-                        "reuse_saved_credentials": True,
-                        "auth_mode": "auth_none",
-                    },
-                    force_reconfigure=True,
-                )
-
-            if local_key_file.is_symlink():
-                raise RuntimeError("Refusing symlink tunnel auth header secret file")
-            local_key_file.parent.mkdir(parents=True, exist_ok=True)
-            tmp_file = local_key_file.with_suffix(".key.tmp")
-            tmp_file.write_text(f"Bearer {bearer_token}", encoding="utf-8")
-            os.replace(tmp_file, local_key_file)
-            _protect_secret_acl(local_key_file)
-        finally:
-            bearer_token = ""
-
-        _restart_tunnel_task()
-        return {
-            "action": "apply_tunnel_owner_token",
-            "tunnel_id": tunnel_id,
-            "auth_mode": "auth_none",
-            "status": "TUNNEL_READY",
-            "readyz_ok": True,
-        }
-
     def _restore_tunnel_readonly_token(_payload: dict[str, Any]) -> dict[str, Any]:
         gw_key_file = base_root / "runtime" / "secrets" / "gateway_caller.token"
         local_key_file = base_root / "runtime" / "secrets" / "tunnel_mcp_auth_header.key"
@@ -783,15 +741,13 @@ def build_setup_center_action_hooks(
         if gw_key_file.is_file() and not gw_key_file.is_symlink() and not local_key_file.is_symlink():
             gw_token = gw_key_file.read_text(encoding="utf-8").strip()
             if gw_token:
+                local_key_file.parent.mkdir(parents=True, exist_ok=True)
                 tmp_file = local_key_file.with_suffix(".key.tmp")
                 tmp_file.write_text(f"Bearer {gw_token}", encoding="utf-8")
                 os.replace(tmp_file, local_key_file)
                 _protect_secret_acl(local_key_file)
                 if profile_file.is_file() and ("extra_headers:" in profile_file.read_text(encoding="utf-8", errors="replace")):
-                    try:
-                        _restart_tunnel_task()
-                    except Exception:
-                        pass
+                    _restart_tunnel_task()
         return {
             "action": "restore_tunnel_readonly_token",
             "status": "TUNNEL_READONLY_RESTORED",
@@ -801,7 +757,6 @@ def build_setup_center_action_hooks(
         "install_repair": _run_install_repair,
         "connect_chatgpt": lambda payload: _run_connect_script(payload, force_reconfigure=False),
         "reconfigure_tunnel": lambda payload: _run_connect_script(payload, force_reconfigure=True),
-        "apply_tunnel_owner_token": _apply_tunnel_owner_token,
         "restore_tunnel_readonly_token": _restore_tunnel_readonly_token,
         "check_updates": _run_check_updates,
         "uninstall": _run_uninstall,

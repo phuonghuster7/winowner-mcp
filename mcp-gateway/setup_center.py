@@ -36,7 +36,6 @@ import threading
 import time
 import urllib.error
 import urllib.request
-import uuid
 from pathlib import Path
 from typing import Any, Callable
 
@@ -52,10 +51,6 @@ for _p in (HERE, PROJECT_ROOT, PROJECT_ROOT / "backend", PROJECT_ROOT / "desktop
 from policy import redact_secrets  # noqa: E402
 from http_server import (  # noqa: E402
     _SQLiteOAuthPersistence,
-    _issue_oauth_token,
-    _verify_oauth_token,
-    discover_windows_filesystem_roots,
-    expand_owner_delegation_capabilities,
     load_gateway_auth_token,
     load_oauth_signing_key,
     load_owner_admin_token,
@@ -2167,36 +2162,23 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
             </span>
             <div class="callout-body">
-              <div class="callout-title" id="s3-info-title">Cấp quyền trực tiếp cho đường truyền riêng</div>
-              <p class="callout-desc" id="s3-info-desc">Giữ nguyên plugin No authentication trên ChatGPT, phê duyệt trực tiếp trên máy và thu hồi bất cứ lúc nào.</p>
+              <div class="callout-title" id="s3-info-title">Đăng nhập trên ChatGPT để cấp quyền</div>
+              <p class="callout-desc" id="s3-info-desc">Mở ChatGPT Plugins, chọn Authentication: OAuth như ảnh dưới rồi đăng nhập để nhận yêu cầu phê duyệt tại đây.</p>
             </div>
           </div>
-          <div class="field-group" id="s3-perm-group">
-            <span class="field-label" id="s3-perm-lbl">Mức quyền cấp cho ChatGPT</span>
-            <div class="mode-inline" role="radiogroup" aria-labelledby="s3-perm-lbl">
-              <label class="mode-opt selected" id="s3-card-owner">
-                <input type="radio" name="s3_perm_level" id="s3-perm-owner" value="OWNER" checked />
-                <span id="s3-perm-owner-lbl">Toàn quyền chủ máy (Owner)</span>
-              </label>
-              <label class="mode-opt" id="s3-card-scoped">
-                <input type="radio" name="s3_perm_level" id="s3-perm-scoped" value="SCOPED" />
-                <span id="s3-perm-scoped-lbl">Theo thư mục (Scoped)</span>
-              </label>
-            </div>
-          </div>
-          <div class="inline-guide hidden" id="s3-visual-guide" data-guide-key="auth">
+          <div class="inline-guide" id="s3-visual-guide" data-guide-key="auth">
             <div class="inline-guide-bar">
-              <span class="inline-guide-label" id="s3-guide-lbl">Cài đặt xác thực &amp; quyền trong ChatGPT</span>
+              <span class="inline-guide-label" id="s3-guide-lbl">Chọn OAuth khi thêm hoặc cài lại plugin</span>
             </div>
             <button type="button" class="inline-guide-figure" id="s3-guide-btn" aria-label="Phóng to ảnh hướng dẫn">
-              <img id="s3-guide-img" src="/setup/assets/guide-03-vi.png" alt="Hướng dẫn chọn Authentication OAuth khi tạo plugin" />
+              <img id="s3-guide-img" src="/setup/assets/guide-04-vi.png" alt="Hướng dẫn chọn OAuth khi thêm plugin trên ChatGPT" />
               <span class="inline-guide-zoom">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                 <span id="s3-guide-zoom-txt">Phóng to</span>
               </span>
             </button>
           </div>
-          <button type="button" class="btn btn-primary btn-full" id="btn-s3-primary">Xác nhận cấp quyền chủ máy</button>
+          <button type="button" class="btn btn-primary btn-full" id="btn-s3-primary">Bật chế độ xác thực &amp; tiếp tục</button>
           <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-full hidden" id="btn-s3-open-plugins">
             <span id="s3-open-plugins-lbl">Mở trang kết nối ChatGPT</span>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
@@ -2210,8 +2192,6 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
           </div>
           <div class="secondary-link-row">
             <button type="button" class="btn btn-link" id="btn-s3-secondary">Quay lại chế độ Chỉ xem</button>
-            <button type="button" class="btn btn-link" id="btn-s3-oauth-advanced">Dùng OAuth nâng cao</button>
-            <button type="button" class="btn btn-link hidden" id="btn-s3-oauth-back">Duyệt trực tiếp (Non-Auth)</button>
             <button type="button" class="btn btn-link hidden" id="btn-s3-reenter">Đổi mã kết nối khác</button>
           </div>
         </div>
@@ -2449,8 +2429,6 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
     let manualStepView = null;  // 1 | 2 | 3 | 4 | null
     let upgradeFlowActive = false;
     let upgradingAccessMode = false;
-    let s3OauthWaitMode = false;
-    let grantingLocalOwner = false;
     let logViewScope = 'session'; // 'session' | 'all'
     let forceStep2Form = false;
     let step1AutoAdvanced = false;
@@ -2500,12 +2478,12 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         ctaEn: 'Open ChatGPT Plugins'
       },
       auth: {
-        imgVi: '/setup/assets/guide-03-vi.png',
-        imgEn: '/setup/assets/guide-03-en.png',
-        titleVi: 'Chọn Authentication: OAuth khi tạo hoặc cài lại plugin',
+        imgVi: '/setup/assets/guide-04-vi.png',
+        imgEn: '/setup/assets/guide-04-en.png',
+        titleVi: 'Chọn Authentication: OAuth khi tạo hoặc gắn lại plugin',
         titleEn: 'Select Authentication: OAuth When Adding Plugin',
-        descVi: 'Lưu ý: Mục Permission > Allow all chỉ giảm số lần hỏi xác nhận và KHÔNG bật OAuth. Nếu plugin đang hiển thị "Authorization used: None", hãy gỡ/tạo plugin mới trong ChatGPT Plugins và đổi ô Authentication (bước 4 trong ảnh) sang OAuth rồi đăng nhập.',
-        descEn: 'Note: Permission > Allow all only reduces confirmation popups and does NOT enable OAuth. If your plugin shows "Authorization used: None", recreate it in ChatGPT Plugins and set Authentication (step 4) to OAuth, then sign in.',
+        descVi: 'Trên trang ChatGPT Plugins, chọn Authentication là OAuth (bước 4 trong ảnh) rồi đăng nhập để bật quyền điều khiển đã xác minh.',
+        descEn: 'In ChatGPT Plugins, select OAuth under Authentication (step 4 in the screenshot), then sign in to authorize verified access.',
         url: 'https://chatgpt.com/plugins',
         ctaVi: 'Mở trang kết nối ChatGPT',
         ctaEn: 'Open ChatGPT Plugins'
@@ -2561,7 +2539,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         guideDoneLbl: 'Đã nhập đủ Tunnel ID và API Key',
         guideExpandBtn: 'Xem lại ảnh',
         s2bGuideLbl: 'Vị trí nút trên trang ChatGPT Plugins',
-        s3GuideLbl: 'Chọn Authentication: OAuth khi tạo plugin (Allow all không phải OAuth)',
+        s3GuideLbl: 'Chọn OAuth khi thêm hoặc cài lại plugin',
         btnCancelChange: 'Quay lại',
         s2bBadge: 'Đường truyền sẵn sàng',
         btnChangeTunnel: 'Đổi mã kết nối',
@@ -2589,22 +2567,13 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         s3Subtitle: 'Kiểm tra phạm vi trước khi xác nhận. Bạn có thể thu hồi bất cứ lúc nào.',
         confirmOwnerBtn: 'Xác nhận cấp quyền chủ máy',
         denyBtn: 'Từ chối',
-        s3LocalTitle: 'Cấp quyền trực tiếp cho đường truyền riêng',
-        s3LocalDesc: 'Giữ nguyên plugin No authentication trên ChatGPT, phê duyệt trực tiếp trên máy tính này.',
-        s3PermLbl: 'Mức quyền cấp cho ChatGPT',
-        s3PermOwnerLbl: 'Toàn quyền chủ máy (Owner)',
-        s3PermScopedLbl: 'Theo thư mục (Scoped)',
-        s3BtnGrantLocal: 'Xác nhận cấp quyền chủ máy',
-        s3BtnGranting: 'Đang cấp quyền chủ máy...',
-        s3BtnOauthAdv: 'Dùng OAuth nâng cao',
-        s3BtnOauthBack: 'Duyệt trực tiếp (Non-Auth)',
-        s3WaitTitle: 'Đang chờ xác nhận đăng nhập từ ChatGPT',
-        s3WaitDesc: 'Bật "Allow all" KHÔNG phải OAuth. Nếu ghi "Authorization used: None", hãy tạo plugin mới và chọn Authentication: OAuth.',
-        s3RoSavedTitle: 'Tái sử dụng mã kết nối đã lưu — không cần cài đặt lại',
-        s3RoSavedDesc: 'WinOwner sẽ dùng lại Tunnel ID và API Key đã lưu để bật chế độ xác thực chủ máy (OAuth), sau đó giữ một lần phê duyệt quyền ngay tại đây.',
+        s3WaitTitle: 'Đang chờ đăng nhập xác nhận từ ChatGPT',
+        s3WaitDesc: 'Mở ChatGPT Plugins, chọn Authentication: OAuth như ảnh dưới rồi đăng nhập để nhận yêu cầu phê duyệt tại đây.',
+        s3RoSavedTitle: 'Dùng lại kết nối đã lưu — không cần cài đặt lại',
+        s3RoSavedDesc: 'Bấm nút bên dưới để bật chế độ đăng nhập xác thực từ kết nối đã lưu, sau đó chọn OAuth trên ChatGPT như ảnh.',
         s3RoNoSavedTitle: 'Chưa có mã kết nối đầy đủ trên máy',
-        s3RoNoSavedDesc: 'Vui lòng nhập lại Tunnel ID và API Key ở chế độ Cho phép thao tác khi tôi xác nhận.',
-        s3BtnUpgradeSaved: 'Chuyển sang chế độ xác thực & tiếp tục',
+        s3RoNoSavedDesc: 'Vui lòng nhập lại Tunnel ID và API Key để bật chế độ xác thực.',
+        s3BtnUpgradeSaved: 'Bật chế độ xác thực & tiếp tục',
         s3BtnGoStep2Oauth: 'Cấu hình lại với chế độ xác thực',
         s3BtnOpenPlugins: 'Mở trang kết nối ChatGPT',
         s3WaitAutoText: 'Đang tự động chờ yêu cầu xác nhận từ ChatGPT',
@@ -2739,7 +2708,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         guideDoneLbl: 'Tunnel ID and API Key filled',
         guideExpandBtn: 'Show guide',
         s2bGuideLbl: 'Where to click in ChatGPT Plugins',
-        s3GuideLbl: 'Select Authentication: OAuth when adding plugin (not Allow all)',
+        s3GuideLbl: 'Select OAuth when adding or re-adding the plugin',
         btnCancelChange: 'Back',
         s2bBadge: 'Connection ready',
         btnChangeTunnel: 'Change connection',
@@ -2767,22 +2736,13 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         s3Subtitle: 'Review the scope before confirming. You can revoke access anytime.',
         confirmOwnerBtn: 'Confirm Owner Access',
         denyBtn: 'Deny',
-        s3LocalTitle: 'Direct owner approval for private Non-Auth tunnel',
-        s3LocalDesc: 'Keep your existing No authentication plugin in ChatGPT and authorize this PC with one click.',
-        s3PermLbl: 'Permission level for ChatGPT',
-        s3PermOwnerLbl: 'Full Owner Control (Owner)',
-        s3PermScopedLbl: 'Approved Folders (Scoped)',
-        s3BtnGrantLocal: 'Confirm Owner Access',
-        s3BtnGranting: 'Authorizing owner access...',
-        s3BtnOauthAdv: 'Use OAuth (advanced)',
-        s3BtnOauthBack: 'Use Direct Approval (Non-Auth)',
-        s3WaitTitle: 'Waiting for OAuth sign-in from ChatGPT',
-        s3WaitDesc: '"Allow all" is NOT OAuth. If it says "Authorization used: None", create a new plugin and select Authentication: OAuth.',
-        s3RoSavedTitle: 'Saved connection reused — no reinstall needed',
-        s3RoSavedDesc: 'WinOwner will reuse your saved Tunnel ID and API Key to switch to OAuth account mode, then show one clear approval step right here.',
+        s3WaitTitle: 'Waiting for ChatGPT sign-in',
+        s3WaitDesc: 'Open ChatGPT Plugins, select Authentication: OAuth as shown below, and sign in to approve access here.',
+        s3RoSavedTitle: 'Reuse saved connection — no reinstall needed',
+        s3RoSavedDesc: 'Click below to switch your saved connection to verified sign-in, then select OAuth in ChatGPT as shown.',
         s3RoNoSavedTitle: 'Saved connection codes incomplete',
-        s3RoNoSavedDesc: 'Please re-enter your Tunnel ID and API Key with actions enabled.',
-        s3BtnUpgradeSaved: 'Enable OAuth mode & continue',
+        s3RoNoSavedDesc: 'Please re-enter your Tunnel ID and API Key to enable verified sign-in.',
+        s3BtnUpgradeSaved: 'Enable verified sign-in & continue',
         s3BtnGoStep2Oauth: 'Reconfigure with OAuth mode',
         s3BtnOpenPlugins: 'Open ChatGPT Plugins',
         s3WaitAutoText: 'Automatically watching for authorization request',
@@ -3031,8 +2991,13 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       setText('s2a-guide-done-lbl', T('guideDoneLbl'));
       setText('btn-s2a-guide-expand', T('guideExpandBtn'));
 
-      const gPlugin = INLINE_GUIDES.plugin;
-      setText('s2b-guide-lbl', T('s2bGuideLbl'));
+      const tdGuide = (latestState && latestState.tunnel_details) || {};
+      const isOauthMode = String(tdGuide.auth_mode || '').toLowerCase() === 'oauth';
+      const step2bKey = isOauthMode ? 'auth' : 'plugin';
+      const gPlugin = INLINE_GUIDES[step2bKey];
+      const s2bWrap = document.getElementById('s2b-visual-guide');
+      if (s2bWrap) s2bWrap.setAttribute('data-guide-key', step2bKey);
+      setText('s2b-guide-lbl', isOauthMode ? T('s3GuideLbl') : T('s2bGuideLbl'));
       const s2bBtn = document.getElementById('s2b-guide-btn');
       if (s2bBtn) s2bBtn.setAttribute('aria-label', T('guideZoomAria'));
       const s2bImg = document.getElementById('s2b-guide-img');
@@ -3177,11 +3142,6 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       setText('s3-subtitle', T('s3Subtitle'));
       setText('s3-tid-lbl', T('s2bTidLbl'));
       setText('btn-s3-copy-tid', T('btnCopy'));
-      setText('s3-perm-lbl', T('s3PermLbl'));
-      setText('s3-perm-owner-lbl', T('s3PermOwnerLbl'));
-      setText('s3-perm-scoped-lbl', T('s3PermScopedLbl'));
-      setText('btn-s3-oauth-advanced', T('s3BtnOauthAdv'));
-      setText('btn-s3-oauth-back', T('s3BtnOauthBack'));
       setText('s3-open-plugins-lbl', T('s3BtnOpenPlugins'));
       setText('s3-wait-text', T('s3WaitAutoText'));
       setText('btn-s3-check-now', T('s3BtnCheck'));
@@ -3661,35 +3621,41 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         const td = (st && st.tunnel_details) || {};
         const tid = String(td.tunnel_id || '').trim();
         const savedOk = Boolean(td.saved_credentials_present);
+        const isOauthTunnel = String(td.auth_mode || '').toLowerCase() === 'oauth';
+        const isOauthFlow = isOauthTunnel && Boolean(cg.supports_verifiable_owner_identity || upgradeFlowActive);
 
         showEl('s3-saved-tid-bar', Boolean(tid));
         setText('s3-tunnel-id-val', tid || '—');
+        showEl('s3-visual-guide', true);
 
-        if (s3OauthWaitMode) {
+        if (isOauthFlow) {
           setText('s3-info-title', T('s3WaitTitle'));
           setText('s3-info-desc', T('s3WaitDesc'));
-          showEl('s3-perm-group', false);
-          showEl('s3-visual-guide', true);
           showEl('btn-s3-primary', false);
           showEl('btn-s3-open-plugins', true);
           showEl('s3-wait-bar', true);
-          showEl('btn-s3-oauth-advanced', false);
-          showEl('btn-s3-oauth-back', true);
+          showEl('btn-s3-reenter', true);
+          setText('btn-s3-secondary', T('s3BtnBackRo'));
+        } else if (savedOk) {
+          setText('s3-info-title', T('s3RoSavedTitle'));
+          setText('s3-info-desc', T('s3RoSavedDesc'));
+          showEl('btn-s3-primary', true);
+          const pBtn = document.getElementById('btn-s3-primary');
+          pBtn.disabled = upgradingAccessMode;
+          pBtn.textContent = upgradingAccessMode ? T('btnConnecting') : T('s3BtnUpgradeSaved');
+          showEl('btn-s3-open-plugins', false);
+          showEl('s3-wait-bar', false);
           showEl('btn-s3-reenter', true);
           setText('btn-s3-secondary', T('s3BtnBackRo'));
         } else {
-          setText('s3-info-title', T('s3LocalTitle'));
-          setText('s3-info-desc', T('s3LocalDesc'));
-          showEl('s3-perm-group', true);
-          showEl('s3-visual-guide', false);
+          setText('s3-info-title', T('s3RoNoSavedTitle'));
+          setText('s3-info-desc', T('s3RoNoSavedDesc'));
           showEl('btn-s3-primary', true);
           const pBtn = document.getElementById('btn-s3-primary');
-          pBtn.disabled = grantingLocalOwner || upgradingAccessMode;
-          pBtn.textContent = grantingLocalOwner ? T('s3BtnGranting') : T('s3BtnGrantLocal');
+          pBtn.disabled = false;
+          pBtn.textContent = T('s3BtnGoStep2Oauth');
           showEl('btn-s3-open-plugins', false);
           showEl('s3-wait-bar', false);
-          showEl('btn-s3-oauth-advanced', savedOk || Boolean(tid));
-          showEl('btn-s3-oauth-back', false);
           showEl('btn-s3-reenter', false);
           setText('btn-s3-secondary', T('s3BtnBackRo'));
         }
@@ -4132,34 +4098,6 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       }
     }
 
-    async function runGrantLocalTunnelOwner() {
-      if (grantingLocalOwner) return;
-      grantingLocalOwner = true;
-      showEl('s3-error-alert', false);
-      setTopProgress(true);
-      if (latestState) renderState(latestState);
-      const isOwner = document.getElementById('s3-perm-owner').checked;
-      const permLevel = isOwner ? 'OWNER' : 'SCOPED';
-      try {
-        const res = await apiCall('/setup/api/actions/grant-local-tunnel-owner', 'POST', {
-          permission_level: permLevel
-        });
-        grantingLocalOwner = false;
-        s3OauthWaitMode = false;
-        upgradeFlowActive = false;
-        manualStepView = null;
-        if (res.state_snapshot) renderState(res.state_snapshot);
-        else await refreshSetupState();
-      } catch (e) {
-        grantingLocalOwner = false;
-        showEl('s3-error-alert', true);
-        setText('s3-error-text', e.message);
-        if (latestState) renderState(latestState);
-      } finally {
-        setTopProgress(false);
-      }
-    }
-
     async function runUpgradeAccessMode() {
       if (upgradingAccessMode) return;
       upgradingAccessMode = true;
@@ -4265,12 +4203,6 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       document.getElementById('mode-card-confirm').classList.toggle('selected', !isRo);
     }
 
-    function syncS3PermCardSelection() {
-      const isOwner = document.getElementById('s3-perm-owner').checked;
-      document.getElementById('s3-card-owner').classList.toggle('selected', isOwner);
-      document.getElementById('s3-card-scoped').classList.toggle('selected', !isOwner);
-    }
-
     window.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('theme-toggle-btn').addEventListener('click', toggleTheme);
       document.getElementById('lang-toggle-btn').addEventListener('click', toggleLanguage);
@@ -4291,7 +4223,11 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         syncInlineGuides();
       });
       document.getElementById('s2a-guide-btn').addEventListener('click', () => openGuideLightbox(activeCredGuide));
-      document.getElementById('s2b-guide-btn').addEventListener('click', () => openGuideLightbox('plugin'));
+      document.getElementById('s2b-guide-btn').addEventListener('click', () => {
+        const s2bWrap = document.getElementById('s2b-visual-guide');
+        const key = (s2bWrap && s2bWrap.getAttribute('data-guide-key')) || 'plugin';
+        openGuideLightbox(key);
+      });
       document.getElementById('s3-guide-btn').addEventListener('click', () => openGuideLightbox('auth'));
       document.getElementById('btn-s2a-guide-expand').addEventListener('click', () => {
         credGuideForceOpen = true;
@@ -4387,28 +4323,20 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         const tid = (document.getElementById('s3-tunnel-id-val').textContent || '').trim();
         if (tid && tid !== '—') copyTextToClipboard(tid, ev.currentTarget);
       });
-      document.getElementById('s3-perm-owner').addEventListener('change', syncS3PermCardSelection);
-      document.getElementById('s3-perm-scoped').addEventListener('change', syncS3PermCardSelection);
       document.getElementById('btn-s3-primary').addEventListener('click', () => {
-        runGrantLocalTunnelOwner();
-      });
-      document.getElementById('btn-s3-oauth-advanced').addEventListener('click', () => {
-        s3OauthWaitMode = true;
         const td = (latestState && latestState.tunnel_details) || {};
-        if (td.saved_credentials_present && String(td.auth_mode || '').toLowerCase() !== 'oauth') {
+        if (td.saved_credentials_present) {
           runUpgradeAccessMode();
         } else {
-          if (latestState) renderState(latestState);
+          document.getElementById('mode-radio-oauth').checked = true;
+          syncModeCardSelection();
+          forceStep2Form = true;
+          manualStepView = 2;
+          renderState(latestState);
         }
-      });
-      document.getElementById('btn-s3-oauth-back').addEventListener('click', () => {
-        s3OauthWaitMode = false;
-        showEl('s3-error-alert', false);
-        if (latestState) renderState(latestState);
       });
       document.getElementById('btn-s3-check-now').addEventListener('click', () => refreshSetupState());
       document.getElementById('btn-s3-reenter').addEventListener('click', () => {
-        s3OauthWaitMode = false;
         document.getElementById('mode-radio-oauth').checked = true;
         syncModeCardSelection();
         forceStep2Form = true;
@@ -4416,7 +4344,6 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         renderState(latestState);
       });
       document.getElementById('btn-s3-secondary').addEventListener('click', () => {
-        s3OauthWaitMode = false;
         upgradeFlowActive = false;
         manualStepView = 4;
         renderState(latestState);
@@ -4424,7 +4351,6 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
 
       document.getElementById('btn-upgrade-access').addEventListener('click', () => {
         showEl('s3-error-alert', false);
-        s3OauthWaitMode = false;
         upgradeFlowActive = true;
         manualStepView = 3;
         renderState(latestState);
@@ -5445,201 +5371,6 @@ def register_setup_center_routes(
             content={"ok": True, "summary": safe_summary, "state_snapshot": _current_snapshot(force_live=True)},
         )
 
-    @app.post("/setup/api/actions/grant-local-tunnel-owner")
-    async def setup_action_grant_local_tunnel_owner(request: Request) -> Response:
-        """Issue local Owner/Scoped authorization for a verified private Non-Auth ChatGPT tunnel."""
-        _, err_resp = authenticate_request(request, require_csrf=True)
-        if err_resp is not None:
-            return err_resp
-        try:
-            body = await request.json()
-        except Exception:
-            body = {}
-        if not isinstance(body, dict):
-            return JSONResponse(status_code=400, content={"ok": False, "error": "Invalid JSON body"})
-
-        perm_level = str(body.get("permission_level") or "OWNER").strip().upper()
-        if perm_level not in ("OWNER", "SCOPED"):
-            return JSONResponse(
-                status_code=400,
-                content={"ok": False, "error": "invalid_permission_level", "error_description": "permission_level must be OWNER or SCOPED."},
-            )
-        try:
-            ttl_sec = float(body.get("ttl_seconds") or 86400.0)
-        except (TypeError, ValueError):
-            return JSONResponse(status_code=400, content={"ok": False, "error": "invalid_ttl_seconds"})
-        if not math.isfinite(ttl_sec) or ttl_sec < 300.0 or ttl_sec > 86400.0:
-            return JSONResponse(status_code=400, content={"ok": False, "error": "invalid_ttl_seconds"})
-
-        if getattr(gw, "is_emergency_stop_active", None) and gw.is_emergency_stop_active():
-            return JSONResponse(
-                status_code=409,
-                content={"ok": False, "error": "emergency_stop_active", "error_description": "Reset Emergency Stop before authorizing access."},
-            )
-
-        with state_lock:
-            t_info_ov = runtime_overrides.get("tunnel_info")
-            fallback_tunnel = bool(runtime_overrides.get("using_fallback_tunnel_override", False))
-
-        if "tunnel_probe" in hooks and not fallback_tunnel:
-            t_probe = hooks["tunnel_probe"]()
-        elif fallback_tunnel and isinstance(t_info_ov, dict):
-            t_probe = dict(t_info_ov)
-        else:
-            t_probe = _default_tunnel_probe(PROJECT_ROOT, port=adapter_port)
-
-        tunnel_id = str(t_probe.get("tunnel_id") or "").strip().lower()
-        if not TUNNEL_ID_REGEX.match(tunnel_id):
-            return JSONResponse(
-                status_code=400,
-                content={
-                    "ok": False,
-                    "error": "saved_tunnel_unavailable",
-                    "error_description": "No valid configured Tunnel ID found. Complete Step 2 first.",
-                },
-            )
-
-        if perm_level == "OWNER":
-            eff_caps = ["FILE_READ", "FILE_WRITE", "SHELL", "DESKTOP", "OWNER_GLOBAL_FILESYSTEM"]
-            eff_ws = discover_windows_filesystem_roots()
-            target_profile = "owner_full_control"
-            scope_str = "mcp:autonomous mcp:tasks:read mcp:tasks:write mcp:coding:write mcp:owner mcp:all"
-        else:
-            eff_caps = ["FILE_READ", "FILE_WRITE", "SHELL"]
-            raw_ws = body.get("approved_workspaces")
-            if isinstance(raw_ws, list) and raw_ws:
-                eff_ws = [str(w) for w in raw_ws]
-            else:
-                eff_ws = [str(p) for p in (getattr(gw.policy, "read_roots", []) or [])] or [str(PROJECT_ROOT.resolve())]
-            target_profile = "developer_p2"
-            scope_str = "mcp:autonomous mcp:tasks:read mcp:tasks:write mcp:coding:write"
-
-        expanded_tools = expand_owner_delegation_capabilities(eff_caps, include_release_deploy=False)
-        if perm_level == "OWNER":
-            expanded_tools = sorted(set(expanded_tools + ["OWNER_GLOBAL_FILESYSTEM"]))
-
-        client_id = f"tunnel_owner_{tunnel_id[-12:]}"
-        secret_hash = hashlib.sha256(f"{client_id}:{sk}".encode("utf-8")).hexdigest()
-        pers.register_client(
-            client_id=client_id,
-            client_secret_hash=secret_hash,
-            owner_id="local_owner",
-            client_name="ChatGPT Private Tunnel (Non-Auth)",
-            redirect_uris=["https://chatgpt.com/connector_platform_oauth_redirect"],
-            grant_types=["authorization_code", "refresh_token"],
-            allowed_scopes=scope_str.split(),
-        )
-
-        token_info = _issue_oauth_token(
-            client_id=client_id,
-            secret=sk,
-            scope=scope_str,
-            ttl_seconds=int(ttl_sec),
-            owner_id="local_owner",
-            resource="mcp-autonomous",
-        )
-        signed_token = str(token_info.get("access_token") or "")
-        tok_ok, tok_payload, _ = _verify_oauth_token(signed_token, sk, set(), expected_resource="mcp-autonomous")
-        tok_jti = str((tok_payload or {}).get("jti") or "") if tok_ok else uuid.uuid4().hex
-
-        del_res = pers.issue_owner_durable_delegation(
-            secret=sk,
-            allowed_tools=expanded_tools,
-            allowed_paths=eff_ws,
-            owner_id="local_owner",
-            client_id=client_id,
-            ttl_seconds=ttl_sec,
-            total_operation_budget=50000,
-            allow_destructive_operations=False,
-            audit_identity=f"local_owner:{client_id}:nonauth_tunnel",
-        )
-        grant_res = pers.issue_owner_capability_grant(
-            secret=sk,
-            allowed_tools=expanded_tools,
-            allowed_paths=eff_ws,
-            owner_id="local_owner",
-            client_id=client_id,
-            oauth_token_jti=tok_jti,
-            ttl_seconds=min(900.0, ttl_sec),
-            max_uses=100,
-            delegation_id=del_res["delegation_id"],
-            allow_destructive_operations=False,
-        )
-
-        try:
-            if "apply_tunnel_owner_token" in hooks:
-                await asyncio.to_thread(
-                    hooks["apply_tunnel_owner_token"],
-                    {"tunnel_id": tunnel_id, "bearer_token": signed_token},
-                )
-        except Exception as exc:
-            pers.revoke_owner_access(delegation_id=del_res["delegation_id"], reason="apply_tunnel_owner_token_failed")
-            return JSONResponse(
-                status_code=400,
-                content={"ok": False, "error": "apply_tunnel_owner_failed", "error_description": redact_secrets(str(exc))},
-            )
-        finally:
-            signed_token = ""
-
-        if hasattr(pers, "set_owner_approved_profile"):
-            pers.set_owner_approved_profile(
-                secret=sk,
-                profile=target_profile,
-                approved_by="local_owner",
-                delegation_id=str(del_res["delegation_id"]),
-                client_id=client_id,
-            )
-        if hasattr(gw, "switch_policy_profile"):
-            gw.switch_policy_profile(target_profile, reason="setup_center_local_tunnel_owner_approval")
-        await asyncio.to_thread(
-            _sync_external_adapter_owner_endpoint,
-            "/oauth/owner/profile",
-            {"profile": target_profile, "reason": "setup_center_local_tunnel_owner_approval"},
-        )
-
-        try:
-            with pers._db() as conn:
-                conn.execute(
-                    """
-                    UPDATE chatgpt_connection_state
-                    SET verified_read_tool_call = 1,
-                        last_auth_mode = 'oauth',
-                        last_client_id = ?,
-                        supports_verifiable_owner_identity = 1
-                    WHERE id = 1
-                    """,
-                    (client_id,),
-                )
-        except Exception:
-            pass
-
-        with state_lock:
-            runtime_overrides["last_action_revoked"] = False
-            runtime_overrides["tunnel_info"] = None
-            runtime_overrides["using_fallback_tunnel_override"] = False
-
-        safe_summary = {
-            "action": "grant_local_tunnel_owner",
-            "delegation_id": del_res["delegation_id"],
-            "grant_id": grant_res["grant_id"],
-            "client_id": client_id,
-            "permission_level": perm_level,
-            "target_profile": target_profile,
-            "tunnel_id": tunnel_id,
-            "auth_mode": "auth_none",
-        }
-        gw.policy.audit.log_event(
-            tool_name="setup_center_grant_local_tunnel_owner",
-            tier="SECURITY",
-            decision="ALLOW",
-            reason=f"Owner locally authorized private Non-Auth tunnel ({tunnel_id}) at level {perm_level}",
-            result_summary=redact_secrets(safe_summary),
-        )
-        return JSONResponse(
-            status_code=200,
-            content={"ok": True, **safe_summary, "state_snapshot": _current_snapshot(force_live=True)},
-        )
-
     @app.post("/setup/api/actions/upgrade-access-mode")
     async def setup_action_upgrade_access_mode(request: Request) -> Response:
         _, err_resp = authenticate_request(request, require_csrf=True)
@@ -5831,6 +5562,13 @@ def register_setup_center_routes(
             except Exception:
                 pass
 
+        if (revoke_all or delegation_id or grant_id or client_id) and not bool(body.get("reset_emergency_stop", False)):
+            await asyncio.to_thread(
+                _sync_external_adapter_owner_endpoint,
+                "/oauth/owner/revoke",
+                {"revoke_all": revoke_all, "delegation_id": delegation_id, "grant_id": grant_id, "client_id": client_id, "reason": reason},
+            )
+
         remaining_dels = pers.list_active_owner_delegations(secret=sk, owner_id="local_owner") if hasattr(pers, "list_active_owner_delegations") else []
         remaining_grants = pers.count_active_owner_grants(owner_id="local_owner") if hasattr(pers, "count_active_owner_grants") else 0
         if (revoke_all or (len(remaining_dels) == 0 and remaining_grants <= 0)) and not bool(body.get("reset_emergency_stop", False)):
@@ -5844,16 +5582,18 @@ def register_setup_center_routes(
                     gw.switch_policy_profile("read_only", reason=reason)
                 except Exception:
                     pass
-            await asyncio.to_thread(
-                _sync_external_adapter_owner_endpoint,
-                "/oauth/owner/revoke",
-                {"revoke_all": revoke_all, "delegation_id": delegation_id, "grant_id": grant_id, "client_id": client_id, "reason": reason},
-            )
             if "restore_tunnel_readonly_token" in hooks:
                 try:
                     await asyncio.to_thread(hooks["restore_tunnel_readonly_token"], {})
-                except Exception:
-                    pass
+                except Exception as exc:
+                    warn_msg = redact_secrets(str(exc))
+                    rev_res["tunnel_restore_warning"] = warn_msg
+                    gw.policy.audit.log_event(
+                        tool_name="setup_center_restore_tunnel_readonly",
+                        tier="SECURITY",
+                        decision="WARN",
+                        reason=f"Failed to restore read-only tunnel header cleanly: {warn_msg}",
+                    )
             try:
                 with pers._db() as conn:
                     conn.execute(

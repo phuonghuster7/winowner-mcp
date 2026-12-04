@@ -612,7 +612,7 @@ def create_cloud_autonomous_adapter_app(
                 return "SYSTEM_ADMIN"
             return "WRITE" if "mcp:coding:write" in scopes else "READ"
         # Shared static bearer is connector transport auth only (READ unless explicitly non-owner profile).
-        if getattr(gw.policy, "profile", "read_only") in {"read_only", "owner_full_control"}:
+        if getattr(gw.policy, "profile", "read_only") in {"read_only", "developer_p2", "owner_full_control"}:
             return "READ"
         return "WRITE"
 

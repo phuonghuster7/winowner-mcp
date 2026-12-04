@@ -1158,6 +1158,7 @@ def test_fluent_four_step_wizard_zero_jargon_and_zero_innerhtml_anywhere():
         assert "join('\n')" not in js_code
         node_bin = shutil.which("node")
         if node_bin:
+            import re
             import subprocess
 
             js_tmp = Path(env["td"]) / "setup_center_check.js"
@@ -1560,6 +1561,7 @@ def test_guided_step2_handshake_tracking_tunnel_metadata_and_dark_theme():
 
         node_bin = shutil.which("node")
         if node_bin:
+            import re
             import subprocess
 
             script_m = re.search(r"<script>(.*?)</script>", html, re.S)
@@ -1781,6 +1783,7 @@ def test_final_ux_refinement_upgrade_accordions_session_logs_and_release_identit
 
         node_bin = shutil.which("node")
         if node_bin:
+            import re
             import subprocess
 
             script_m = re.search(r"<script>(.*?)</script>", html, re.S)
@@ -1793,120 +1796,268 @@ def test_final_ux_refinement_upgrade_accordions_session_logs_and_release_identit
         shutil.rmtree(env["td"], ignore_errors=True)
 
 
-def test_grant_local_tunnel_owner_for_nonauth_plugin_and_revoke():
-    """Verify 1-click local Owner grant for private Non-Auth ChatGPT tunnels, MCP execution, and durable revoke."""
-    env = _build_dual_surface_env(profile="read_only")
+def test_shared_tunnel_owner_endpoint_removed_and_auth_none_strictly_readonly():
+    """Verify Gate 1: shared-tunnel local owner endpoint removed, auth_none stays READ-only even when OAuth Client A is Owner, and OAuth Client B is isolated."""
+    env = _build_dual_surface_env(profile="owner_full_control")
     try:
-        tid = "tunnel_6b090f51a7a08191b0fa6f3df8deff57"
-        captured: dict[str, Any] = {"tokens": [], "restored": 0}
-        probe_state = {
-            "connected": True,
-            "configured": True,
-            "readyz_ok": True,
-            "status_code": "TUNNEL_READY",
-            "tunnel_id": tid,
-            "auth_mode": "auth_none",
-            "saved_credentials_present": True,
-        }
-
-        def _fake_apply(payload: dict[str, Any]) -> dict[str, Any]:
-            captured["tokens"].append(str(payload.get("bearer_token") or ""))
-            return {"action": "apply_tunnel_owner_token", "tunnel_id": payload["tunnel_id"], "status": "TUNNEL_READY"}
-
-        def _fake_restore(_payload: dict[str, Any]) -> dict[str, Any]:
-            captured["restored"] += 1
-            return {"action": "restore_tunnel_readonly_token", "status": "TUNNEL_READONLY_RESTORED"}
-
-        app = create_web_console_app(
-            gateway=env["gw"],
-            owner_password=TEST_CONSOLE_SECRET,
-            oauth_persistence=env["adapter_client"].app.state.oauth_persistence,
-            oauth_signing_key=TEST_OAUTH_SIGNING_KEY,
-            owner_admin_token=TEST_OWNER_ADMIN_TOKEN,
-            db_path=env["paths"].oauth_db_path,
-            setup_action_hooks={
-                "tunnel_probe": lambda: dict(probe_state),
-                "apply_tunnel_owner_token": _fake_apply,
-                "restore_tunnel_readonly_token": _fake_restore,
-            },
-        )
-        c_client = TestClient(app)
+        c_client = env["console_client"]
         a_client: TestClient = env["adapter_client"]
-
-        # 1. Auth + CSRF gates enforced
-        assert c_client.post("/setup/api/actions/grant-local-tunnel-owner", json={"permission_level": "OWNER"}).status_code == 401
+        ws = Path(env["ws"])
         csrf = _login_setup_center(c_client)
-        assert c_client.post("/setup/api/actions/grant-local-tunnel-owner", json={"permission_level": "OWNER"}).status_code == 403
-        assert c_client.post("/setup/api/actions/grant-local-tunnel-owner", headers={"X-CSRF-Token": csrf}, json={"permission_level": "INVALID"}).status_code == 400
 
-        # 2. Record read-only tool call first, then grant OWNER for Non-Auth tunnel
-        env["adapter_client"].app.state.oauth_persistence.record_verified_read_tool_call(
-            client_id="shared_tunnel_bearer",
-            auth_method="shared_tunnel_bearer",
-            tool_name="agent_list_tasks",
-        )
-        res = c_client.post(
+        # 1. grant-local-tunnel-owner endpoint is completely removed (404)
+        gone = c_client.post(
             "/setup/api/actions/grant-local-tunnel-owner",
             headers={"X-CSRF-Token": csrf},
             json={"permission_level": "OWNER"},
         )
-        assert res.status_code == 200, res.text
-        data = res.json()
-        assert "mcp_oat_" not in json.dumps(data)
-        assert len(captured["tokens"]) == 1
-        minted = captured["tokens"][0]
-        assert minted.startswith("mcp_oat_")
+        assert gone.status_code == 404, gone.text
 
-        snap = data["state_snapshot"]
-        assert snap["state"] == "OWNER_CONTROL_READY"
-        assert snap["owner_identity"]["verified"] is True
-        assert snap["effective_permissions"]["level"] == "OWNER"
+        # 2. Register independent OAuth Client A & Client B
+        cid_a, tok_a = _register_oauth_client_and_token(a_client, "OAuth Client A")
+        cid_b, tok_b = _register_oauth_client_and_token(a_client, "OAuth Client B")
 
-        # 3. Verify minted owner token executes MCP initialize + read + write cleanly on adapter
-        hdrs = _mcp_init_and_headers(a_client, minted)
-        w_file = Path(env["ws"]) / "nonauth_owner_check.txt"
-        w_res = a_client.post(
+        # Approve Client A via real pairing challenge
+        pair_a = a_client.post(
+            "/oauth/pairing/request",
+            headers={"Authorization": f"Bearer {tok_a}"},
+            json={
+                "requested_permission_level": "OWNER",
+                "requested_workspaces": [str(ws)],
+                "requested_ttl_seconds": 3600,
+                "allow_destructive": False,
+            },
+        )
+        assert pair_a.status_code == 201, pair_a.text
+        ch_a = pair_a.json()["challenge_id"]
+        app_a = c_client.post(
+            f"/setup/api/pairing/challenges/{ch_a}/approve",
+            headers={"X-CSRF-Token": csrf},
+            json={
+                "approved_permission_level": "OWNER",
+                "approved_workspaces": [str(ws)],
+                "approved_ttl_seconds": 1800,
+                "allow_destructive": False,
+            },
+        )
+        assert app_a.status_code == 200, app_a.text
+
+        # Client A succeeds on agent_write_file
+        hdr_a = _mcp_init_and_headers(a_client, tok_a)
+        w_a = a_client.post(
             "/mcp",
-            headers=hdrs,
+            headers=hdr_a,
             json={
                 "jsonrpc": "2.0",
-                "id": 9,
+                "id": 10,
                 "method": "tools/call",
                 "params": {
                     "name": "agent_write_file",
                     "arguments": {
-                        "workspace_root": str(env["ws"]),
-                        "path": "nonauth_owner_check.txt",
-                        "content": "verified owner via non-auth tunnel",
+                        "workspace_root": str(ws),
+                        "path": "client_a_owner.txt",
+                        "content": "client A ok",
                         "expected_sha256": "missing",
                     },
                 },
             },
         )
-        assert w_res.status_code == 200 and w_res.json()["result"]["isError"] is False
-        assert w_file.read_text(encoding="utf-8") == "verified owner via non-auth tunnel"
+        assert w_a.status_code == 200 and w_a.json()["result"]["isError"] is False, w_a.text
 
-        # 4. Revoke access -> restores read-only tunnel header and invalidates previously minted token!
-        rev = c_client.post("/setup/api/actions/revoke-access", headers={"X-CSRF-Token": csrf}, json={"revoke_all": True})
-        assert rev.status_code == 200, rev.text
-        assert captured["restored"] == 1
-        rev_snap = rev.json()["state_snapshot"]
-        assert rev_snap["effective_permissions"]["level"] == "READ"
-        assert rev_snap["owner_identity"]["verified"] is False
-
-        denied_after = a_client.post(
+        # 3. Shared tunnel static bearer (Auth None) MUST remain strictly READ-only even under owner_full_control
+        hdr_static = _mcp_init_and_headers(a_client, TEST_TUNNEL_BEARER)
+        w_static = a_client.post(
             "/mcp",
-            headers=hdrs,
-            json={"jsonrpc": "2.0", "id": 10, "method": "tools/list", "params": {}},
+            headers=hdr_static,
+            json={
+                "jsonrpc": "2.0",
+                "id": 11,
+                "method": "tools/call",
+                "params": {
+                    "name": "agent_write_file",
+                    "arguments": {
+                        "workspace_root": str(ws),
+                        "path": "static_escalation.txt",
+                        "content": "should fail",
+                        "expected_sha256": "missing",
+                    },
+                },
+            },
         )
-        assert denied_after.status_code in (401, 403), f"Revoked token should be rejected: {denied_after.text}"
+        assert w_static.status_code == 200 and w_static.json()["result"]["isError"] is True, w_static.text
+        assert not (ws / "static_escalation.txt").exists()
 
-        # 5. UI markers + node --check
-        html = c_client.get("/setup").text
-        for m in ('id="s3-perm-owner"', 'id="s3-perm-scoped"', 'id="btn-s3-oauth-advanced"', "/setup/api/actions/grant-local-tunnel-owner"):
-            assert m in html, f"Missing Non-Auth Step 3 marker: {m}"
+        # 4. Independent OAuth Client B (without grant) MUST also be denied mutating tools (multi-client isolation)
+        hdr_b = _mcp_init_and_headers(a_client, tok_b)
+        w_b = a_client.post(
+            "/mcp",
+            headers=hdr_b,
+            json={
+                "jsonrpc": "2.0",
+                "id": 12,
+                "method": "tools/call",
+                "params": {
+                    "name": "agent_write_file",
+                    "arguments": {
+                        "workspace_root": str(ws),
+                        "path": "client_b_escalation.txt",
+                        "content": "should fail",
+                        "expected_sha256": "missing",
+                    },
+                },
+            },
+        )
+        assert w_b.status_code == 200 and w_b.json()["result"]["isError"] is True, w_b.text
+        assert not (ws / "client_b_escalation.txt").exists()
     finally:
         shutil.rmtree(env["td"], ignore_errors=True)
+
+
+def test_partial_revoke_blocks_token_replay_and_restart_fail_closed():
+    """Verify partial revoke (by delegation_id/grant_id) populates oauth_revocations, blocks replay immediately, and stays fail-closed across restart/Emergency Stop."""
+    env = _build_dual_surface_env(profile="read_only")
+    try:
+        c_client = env["console_client"]
+        a_client: TestClient = env["adapter_client"]
+        pers = a_client.app.state.oauth_persistence
+        ws = Path(env["ws"])
+        csrf = _login_setup_center(c_client)
+
+        cid_a, tok_a = _register_oauth_client_and_token(a_client, "Client A Partial Revoke")
+        cid_b, tok_b = _register_oauth_client_and_token(a_client, "Client B Still Active")
+
+        for cid, tok in ((cid_a, tok_a), (cid_b, tok_b)):
+            pr = a_client.post(
+                "/oauth/pairing/request",
+                headers={"Authorization": f"Bearer {tok}"},
+                json={
+                    "requested_permission_level": "OWNER",
+                    "requested_workspaces": [str(ws)],
+                    "requested_ttl_seconds": 3600,
+                    "allow_destructive": False,
+                },
+            )
+            assert pr.status_code == 201, pr.text
+            ch_id = pr.json()["challenge_id"]
+            ap = c_client.post(
+                f"/setup/api/pairing/challenges/{ch_id}/approve",
+                headers={"X-CSRF-Token": csrf},
+                json={
+                    "approved_permission_level": "OWNER",
+                    "approved_workspaces": [str(ws)],
+                    "approved_ttl_seconds": 1800,
+                    "allow_destructive": False,
+                },
+            )
+            assert ap.status_code == 200, ap.text
+
+        # Find Client A's delegation_id + grant_id
+        dels_a = [d for d in pers.list_active_owner_delegations(secret=TEST_OAUTH_SIGNING_KEY, owner_id="local_owner") if d["client_id"] == cid_a]
+        assert len(dels_a) == 1
+        del_id_a = dels_a[0]["delegation_id"]
+
+        hdr_a = _mcp_init_and_headers(a_client, tok_a)
+        hdr_b = _mcp_init_and_headers(a_client, tok_b)
+
+        # Partial revoke ONLY Client A by delegation_id via pers + Setup Center /oauth/owner/revoke
+        rev_res = pers.revoke_owner_access(delegation_id=del_id_a, reason="partial_revoke_delegation_test")
+        assert rev_res["revoked"] is True
+        assert rev_res["revoked_tokens"] >= 1
+        revs = pers.load_active_revocations()
+        assert len(revs) >= 1
+        a_client.app.state.revoked_oauth_tokens = revs
+        env["gw"]._revoked_oauth_tokens = revs
+
+        # Client A token replay on /mcp MUST be rejected (403) while Client B continues working!
+        replay_a = a_client.post("/mcp", headers=hdr_a, json={"jsonrpc": "2.0", "id": 20, "method": "tools/list", "params": {}})
+        assert replay_a.status_code in (401, 403), f"Revoked token A should fail replay: {replay_a.text}"
+        ok_b = a_client.post("/mcp", headers=hdr_b, json={"jsonrpc": "2.0", "id": 21, "method": "tools/list", "params": {}})
+        assert ok_b.status_code == 200
+
+        # Also test grant_id partial revoke on Client B directly via Setup Center /setup/api/actions/revoke-access
+        with pers._db() as conn:
+            row_b = conn.execute(
+                "SELECT grant_id FROM owner_capability_grants WHERE client_id = ? AND revoked = 0 ORDER BY issued_at DESC LIMIT 1",
+                (cid_b,),
+            ).fetchone()
+        assert row_b is not None
+        rev_b = c_client.post(
+            "/setup/api/actions/revoke-access",
+            headers={"X-CSRF-Token": csrf},
+            json={"grant_id": row_b["grant_id"], "revoke_all": False},
+        )
+        assert rev_b.status_code == 200, rev_b.text
+        assert rev_b.json()["summary"]["revoked_tokens"] >= 1
+        assert rev_b.json()["state_snapshot"]["effective_permissions"]["level"] == "READ"
+        replay_b = a_client.post("/mcp", headers=hdr_b, json={"jsonrpc": "2.0", "id": 22, "method": "tools/list", "params": {}})
+        assert replay_b.status_code in (401, 403), f"Partially revoked token B should fail replay: {replay_b.text}"
+
+        # Restart adapter after full/all revoke -> must stay fail-closed read_only!
+        from gateway_server import MCPGatewayServer
+        from policy import GatewayPolicy
+
+        pol2 = GatewayPolicy(profile="read_only", audit_log_path=env["paths"].audit_log_path, emergency_stop_file=env["paths"].emergency_stop_file)
+        gw2 = MCPGatewayServer(policy=pol2, runtime_paths=env["paths"])
+        app2 = create_cloud_autonomous_adapter_app(
+            gateway=gw2,
+            caller_auth_token=TEST_TUNNEL_BEARER,
+            oauth_signing_key=TEST_OAUTH_SIGNING_KEY,
+            owner_admin_token=TEST_OWNER_ADMIN_TOKEN,
+            db_path=env["paths"].oauth_db_path,
+            enable_direct_coding=True,
+        )
+        with TestClient(app2) as c2:
+            assert c2.get("/health").json()["profile"] == "read_only"
+
+        # Emergency stop persists across restart and blocks write escalation
+        gw2.engage_emergency_stop(reason="test_estop")
+        assert env["paths"].emergency_stop_file.exists()
+        pol3 = GatewayPolicy(profile="owner_full_control", audit_log_path=env["paths"].audit_log_path, emergency_stop_file=env["paths"].emergency_stop_file)
+        gw3 = MCPGatewayServer(policy=pol3, runtime_paths=env["paths"])
+        app3 = create_cloud_autonomous_adapter_app(
+            gateway=gw3,
+            caller_auth_token=TEST_TUNNEL_BEARER,
+            oauth_signing_key=TEST_OAUTH_SIGNING_KEY,
+            owner_admin_token=TEST_OWNER_ADMIN_TOKEN,
+            db_path=env["paths"].oauth_db_path,
+            enable_direct_coding=True,
+        )
+        with TestClient(app3) as c3:
+            assert c3.get("/health").json()["emergency_stop"] is True
+    finally:
+        shutil.rmtree(env["td"], ignore_errors=True)
+
+
+def test_step3_visual_guide_inline_oauth_not_hidden():
+    """Verify Gate 2: Step 3 inline OAuth guide uses guide-04-{vi,en}.png, is not hidden, and removes legacy Non-Auth Owner controls."""
+    env = _build_dual_surface_env(profile="read_only")
+    try:
+        c_client = env["console_client"]
+        html = c_client.get("/setup").text
+
+        assert 'id="s3-visual-guide"' in html
+        assert '<div class="inline-guide" id="s3-visual-guide"' in html
+        assert "/setup/assets/guide-04-vi.png" in html
+        assert "/setup/assets/guide-04-en.png" in html
+        assert "grant-local-tunnel-owner" not in html
+        assert "btn-s3-oauth-advanced" not in html
+        assert "s3-perm-owner" not in html
+        assert "Authorization used: None" not in html
+
+        node_bin = shutil.which("node")
+        if node_bin:
+            import re
+            import subprocess
+
+            script_m = re.search(r"<script>(.*?)</script>", html, re.S)
+            assert script_m is not None
+            js_tmp = Path(env["td"]) / "gate2_setup_check.js"
+            js_tmp.write_text(script_m.group(1), encoding="utf-8")
+            chk = subprocess.run([node_bin, "--check", str(js_tmp)], capture_output=True, text=True, timeout=15)
+            assert chk.returncode == 0, f"Inline JS syntax error: {chk.stderr}"
+    finally:
+        shutil.rmtree(env["td"], ignore_errors=True)
+
 
 
 

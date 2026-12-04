@@ -2714,7 +2714,15 @@ class _SQLiteOAuthPersistence:
                     )
                     revoked_tokens += 1
             else:
+                jtis_to_revoke: list[tuple[str, str]] = []
                 if delegation_id:
+                    jtis_to_revoke.extend(
+                        (str(r["oauth_token_jti"]), str(r["client_id"] or ""))
+                        for r in conn.execute(
+                            "SELECT DISTINCT oauth_token_jti, client_id FROM owner_capability_grants WHERE delegation_id = ? AND oauth_token_jti != ''",
+                            (delegation_id,),
+                        ).fetchall()
+                    )
                     revoked_delegations += conn.execute(
                         "UPDATE owner_durable_delegations SET revoked = 1, revoked_reason = ? WHERE delegation_id = ? AND revoked = 0",
                         (reason, delegation_id),
@@ -2731,6 +2739,13 @@ class _SQLiteOAuthPersistence:
                         (delegation_id,),
                     )
                 if grant_id:
+                    jtis_to_revoke.extend(
+                        (str(r["oauth_token_jti"]), str(r["client_id"] or ""))
+                        for r in conn.execute(
+                            "SELECT DISTINCT oauth_token_jti, client_id FROM owner_capability_grants WHERE grant_id = ? AND oauth_token_jti != ''",
+                            (grant_id,),
+                        ).fetchall()
+                    )
                     revoked_grants += conn.execute(
                         "UPDATE owner_capability_grants SET revoked = 1, revoked_reason = ? WHERE grant_id = ? AND revoked = 0",
                         (reason, grant_id),
@@ -2739,6 +2754,19 @@ class _SQLiteOAuthPersistence:
                         "UPDATE owner_cloud_leases SET revoked = 1 WHERE grant_id = ?",
                         (grant_id,),
                     )
+                seen_jtis: set[str] = set()
+                for jti, cid in jtis_to_revoke:
+                    if not jti or jti in seen_jtis:
+                        continue
+                    seen_jtis.add(jti)
+                    conn.execute(
+                        """
+                        INSERT OR REPLACE INTO oauth_revocations (token_id, client_id, revoked_at, expires_at, reason)
+                        VALUES (?, ?, ?, ?, ?)
+                        """,
+                        (jti, cid, now, now + 86400 * 30, reason),
+                    )
+                    revoked_tokens += 1
         return {
             "ok": True,
             "revoked": bool(revoked_delegations > 0 or revoked_grants > 0 or revoked_tokens > 0 or revoke_all),
@@ -3106,7 +3134,7 @@ def _authenticate_autonomous_caller(
 
             try:
                 from runtime.contracts import AuthPrincipal
-                read_only = getattr(gw.policy, "profile", "read_only") in {"read_only", "owner_full_control"}
+                read_only = getattr(gw.policy, "profile", "read_only") in {"read_only", "developer_p2", "owner_full_control"}
                 principal = AuthPrincipal(
                     client_id=authenticated_identity,
                     owner_id=expected_owner_id,

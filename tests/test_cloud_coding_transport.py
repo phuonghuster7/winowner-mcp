@@ -244,7 +244,7 @@ def test_session_survives_adapter_restart_and_auto_recovers_server_issued_sessio
 
 
 
-@pytest.mark.parametrize("profile", ["read_only", "owner_full_control"])
+@pytest.mark.parametrize("profile", ["read_only", "developer_p2", "owner_full_control"])
 def test_read_only_static_bearer_cannot_mutate_even_approved_fixture(tmp_path, profile):
     """A local read-only profile must cap static connector permissions."""
     import json

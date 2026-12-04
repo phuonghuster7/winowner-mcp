@@ -113,13 +113,12 @@ Next, run `Connect-ChatGPT.cmd` in `%LOCALAPPDATA%\WinOwnerMCP\v1.2.0` and enter
 
 [Managing app permissions in ChatGPT](https://help.openai.com/en/articles/20001495-managing-app-permissions-in-chatgpt)
 
-![Step 4 — Plugin permissions (optional): configure ChatGPT confirmation prompts vs elevated risk of Allow all tools](docs/assets/guide-04-en.png)
+![Step 4 — Add or recreate the custom MCP server with Authentication set to OAuth when enabling verified Scoped or Owner approval](docs/assets/guide-04-en.png)
 
-This step is **optional and not required to connect**.
+This step is **optional for read-only connections and required only for `Scoped` / `Owner` access**.
 
-1. **Open the plugin settings:** go to `Plugin settings > winowner-mcp`.
-2. **Open Permissions:** choose when ChatGPT asks for approval before calling a tool (`Always ask`, `Allow read-only tools`, `Allow low-risk tools`, or `Allow all tools`).
-3. **Prefer confirmations for sensitive tools:** keep confirmation enabled (`Allow read-only tools` or `Allow low-risk tools`) for state-changing actions. While the diagram shows selecting `Allow all tools` for fewer prompts, that setting carries **elevated risk** and **does not grant backend owner access**.
+1. **Select OAuth for elevated access:** when creating or re-adding the custom MCP server for `Scoped` or `Owner` permissions, set **Authentication** to **OAuth** (step 4 in the screenshot) and complete the ChatGPT sign-in + one-time local host approval challenge.
+2. **Optional ChatGPT prompt settings:** inside `Plugin settings > winowner-mcp > Permissions`, you can adjust when ChatGPT prompts for confirmation (`Always ask`, `Allow read-only tools`, `Allow low-risk tools`, or `Allow all tools`). Prefer keeping confirmations enabled for state-changing actions.
 
 **ChatGPT approval vs. backend permissions:** ChatGPT approval settings only control UI confirmation prompts. The WinOwner backend and Windows OS independently check identity, OAuth owner delegation, capability grants, and workspace policy on every request. Selecting `Allow all tools` never bypasses backend checks.
 
