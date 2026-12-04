@@ -1618,5 +1618,165 @@ def test_start_saved_tunnel_csrf_and_auto_resume_hook():
         shutil.rmtree(env["td"], ignore_errors=True)
 
 
+def test_final_ux_refinement_upgrade_accordions_session_logs_and_release_identity(monkeypatch):
+    """Verify:
+    1. release_identity.get_release_identity() prefers root release-manifest.json over stale dist/release-manifest.json and refreshes on mtime change.
+    2. GET /setup/api/logs defaults to scope=session, supports scope=all, and leaves raw audit.jsonl intact.
+    3. POST /setup/api/actions/upgrade-access-mode enforces auth/CSRF, reuses saved credentials via hook without API key in body, and fails 400 when missing.
+    4. /setup renders minimal Step 4 (Upgrade + Manage connection + E-Stop), 5 closed-by-default Advanced accordions, and passes node --check.
+    """
+    import json as _json
+    import re
+    import runtime.release_identity as rel_id_mod
+
+    env = _build_dual_surface_env(profile="read_only")
+    try:
+        # 1. Release identity prefers root release-manifest.json over stale dist/release-manifest.json
+        fake_root = Path(env["td"]) / "rel_root"
+        (fake_root / "dist").mkdir(parents=True, exist_ok=True)
+        (fake_root / "dist" / "release-manifest.json").write_text(
+            _json.dumps({"version": "1.2.0", "source_commit": "c9069f91455a", "build_id": "stale"}),
+            encoding="utf-8",
+        )
+        root_manifest = fake_root / "release-manifest.json"
+        root_manifest.write_text(
+            _json.dumps({"version": "1.2.0", "source_commit": "6b3cd95f31cd", "build_id": "fresh1"}),
+            encoding="utf-8",
+        )
+        monkeypatch.setattr(rel_id_mod, "PROJECT_ROOT", fake_root)
+        monkeypatch.setattr(rel_id_mod, "_CACHED_KEY", None)
+        monkeypatch.setattr(rel_id_mod, "_CACHED_RELEASE_IDENTITY", None)
+
+        ident1 = rel_id_mod.get_release_identity()
+        assert ident1["release_version"] == "v1.2.0"
+        assert ident1["source_commit"] == "6b3cd95f31cd"
+
+        # Rewrite root manifest -> cache invalidates on new mtime/content
+        time.sleep(0.02)
+        root_manifest.write_text(
+            _json.dumps({"version": "1.2.0", "source_commit": "a999999deadb", "build_id": "fresh2"}),
+            encoding="utf-8",
+        )
+        ident2 = rel_id_mod.get_release_identity()
+        assert ident2["source_commit"] == "a999999deadb"
+
+        # 2. Check unauthenticated 401 before owner login, then login for session-scoped logs & CSRF checks
+        c_client = env["console_client"]
+        assert c_client.post("/setup/api/actions/upgrade-access-mode", json={}).status_code == 401
+
+        audit_path = Path(env["paths"].audit_log_path)
+        audit_path.parent.mkdir(parents=True, exist_ok=True)
+        old_line = _json.dumps({
+            "timestamp": "2026-11-01T00:00:00Z",
+            "tool_name": "historical_boot",
+            "decision": "ALLOW",
+            "reason": "old session entry",
+        })
+        audit_path.write_text(old_line + "\n", encoding="utf-8")
+
+        csrf_tok = _login_setup_center(c_client)  # Writes a fresh audit event in current session
+        sess_logs = c_client.get("/setup/api/logs").json()
+        assert sess_logs["scope"] == "session"
+        assert sess_logs["has_more_history"] is True
+        assert all("historical_boot" not in e["message"] for e in sess_logs["entries"])
+
+        all_logs = c_client.get("/setup/api/logs?scope=all&limit=100").json()
+        assert all_logs["scope"] == "all"
+        assert all_logs["total_history_count"] >= 2
+        assert any("historical_boot" in e["message"] for e in all_logs["entries"])
+        assert "historical_boot" in audit_path.read_text(encoding="utf-8")
+
+        # 3. POST /setup/api/actions/upgrade-access-mode CSRF & credential reuse
+        assert c_client.post("/setup/api/actions/upgrade-access-mode", json={}).status_code == 403
+        # Without saved credentials -> honest 400
+        miss = c_client.post("/setup/api/actions/upgrade-access-mode", headers={"X-CSRF-Token": csrf_tok}, json={})
+        assert miss.status_code == 400
+        assert miss.json()["error"] == "saved_credentials_unavailable"
+
+        # With saved credentials + hook -> reuses Tunnel ID & saved key cleanly
+        probe_state = {
+            "connected": True,
+            "configured": True,
+            "readyz_ok": True,
+            "status_code": "TUNNEL_READY",
+            "tunnel_id": "tunnel_abcdef0123456789abcdef0123456789",
+            "auth_mode": "auth_none",
+            "saved_credentials_present": True,
+        }
+        seen_payloads = []
+
+        def _fake_reconfig(payload):
+            seen_payloads.append(dict(payload))
+            probe_state["auth_mode"] = payload["auth_mode"]
+            return {"action": "reconfigure_tunnel", "auth_mode": payload["auth_mode"], "status": "TUNNEL_RECONFIGURE_PASS"}
+
+        app_up = create_web_console_app(
+            gateway=env["gw"],
+            owner_password=TEST_CONSOLE_SECRET,
+            oauth_persistence=env["adapter_client"].app.state.oauth_persistence,
+            oauth_signing_key=TEST_OAUTH_SIGNING_KEY,
+            owner_admin_token=TEST_OWNER_ADMIN_TOKEN,
+            db_path=env["paths"].oauth_db_path,
+            setup_action_hooks={
+                "tunnel_probe": lambda: dict(probe_state),
+                "reconfigure_tunnel": _fake_reconfig,
+            },
+        )
+        # With real Read-Only verification + saved credentials + hook -> reuses Tunnel ID & saved key without losing Step 2 progress
+        env["adapter_client"].app.state.oauth_persistence.record_verified_read_tool_call(
+            client_id="shared_tunnel_bearer",
+            auth_method="shared_tunnel_bearer",
+            tool_name="agent_list_tasks",
+        )
+        uc = TestClient(app_up)
+        u_csrf = _login_setup_center(uc)
+        before_up = uc.get("/setup/api/state").json()
+        assert before_up["ui_state"] == "ready_read_only"
+        assert before_up["chatgpt_connection"]["verified_read_tool_call"] is True
+
+        up_res = uc.post("/setup/api/actions/upgrade-access-mode", headers={"X-CSRF-Token": u_csrf}, json={})
+        assert up_res.status_code == 200, up_res.text
+        assert len(seen_payloads) == 1
+        assert seen_payloads[0]["reuse_saved_credentials"] is True
+        assert seen_payloads[0]["auth_mode"] == "oauth"
+        assert seen_payloads[0]["runtime_api_key"] == ""
+        snap = up_res.json()["state_snapshot"]
+        assert snap["tunnel_details"]["auth_mode"] == "oauth"
+        assert snap["chatgpt_connection"]["verified_read_tool_call"] is True
+        assert snap["owner_identity"]["verified"] is False
+        assert snap["state"] == "CHATGPT_CONNECTED"
+
+        # 4. Minimal Step 4 + 5 Closed-by-Default Accordions + node --check
+        html = uc.get("/setup").text
+        for marker in (
+            'id="btn-upgrade-access"',
+            'id="btn-manage-conn"',
+            'id="btn-s3-open-plugins"',
+            '<details class="adv-acc" id="adv-acc-conn">',
+            '<details class="adv-acc" id="adv-acc-access">',
+            '<details class="adv-acc" id="adv-acc-maint">',
+            '<details class="adv-acc" id="adv-acc-logs">',
+            '<details class="adv-acc" id="adv-acc-uninstall">',
+            'id="btn-adv-toggle-history"',
+            'id="btn-adv-upgrade"',
+            "/setup/api/actions/upgrade-access-mode",
+        ):
+            assert marker in html, f"Missing Final UX Refinement marker: {marker}"
+        assert 'id="ex-prompt-1"' not in html
+
+        node_bin = shutil.which("node")
+        if node_bin:
+            import subprocess
+
+            script_m = re.search(r"<script>(.*?)</script>", html, re.S)
+            assert script_m is not None
+            js_tmp = Path(env["td"]) / "refined_setup_check.js"
+            js_tmp.write_text(script_m.group(1), encoding="utf-8")
+            chk = subprocess.run([node_bin, "--check", str(js_tmp)], capture_output=True, text=True, timeout=15)
+            assert chk.returncode == 0, f"Inline JS syntax error: {chk.stderr}"
+    finally:
+        shutil.rmtree(env["td"], ignore_errors=True)
+
+
 
 

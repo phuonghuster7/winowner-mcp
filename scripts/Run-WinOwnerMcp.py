@@ -360,12 +360,13 @@ def build_setup_center_action_hooks(
     def _run_connect_script(payload: dict[str, Any], *, force_reconfigure: bool) -> dict[str, Any]:
         tunnel_id = str(payload.get("tunnel_id") or "").strip().lower()
         runtime_api_key = str(payload.get("runtime_api_key") or "").strip()
+        reuse_saved = bool(payload.get("reuse_saved_credentials", False)) and not runtime_api_key
         auth_mode = str(payload.get("auth_mode") or "auth_none").strip().lower()
         if not _TUNNEL_ID_RE.match(tunnel_id):
             raise RuntimeError("Invalid OpenAI Tunnel ID format")
         if auth_mode not in ("oauth", "auth_none"):
             raise RuntimeError("Invalid auth_mode (expected 'oauth' or 'auth_none')")
-        if len(runtime_api_key) < 20:
+        if not reuse_saved and len(runtime_api_key) < 20:
             raise RuntimeError("Runtime API Key is missing or unexpectedly short")
 
         connect_script = base_root / "scripts" / "Connect-ChatGPT.ps1"
@@ -383,17 +384,25 @@ def build_setup_center_action_hooks(
         ps_script_escaped = str(connect_script).replace("'", "''")
         ps_root_escaped = str(base_root).replace("'", "''")
         reconf_flag = " -Reconfigure" if need_reconfigure else ""
-        ps_command = (
-            "$ErrorActionPreference='Stop'; "
-            "$raw=[Environment]::GetEnvironmentVariable('WINOWNER_SETUP_RUNTIME_API_KEY','Process'); "
-            "[Environment]::SetEnvironmentVariable('WINOWNER_SETUP_RUNTIME_API_KEY',$null,'Process'); "
-            "Remove-Item Env:WINOWNER_SETUP_RUNTIME_API_KEY -ErrorAction SilentlyContinue; "
-            "if(-not $raw){throw 'Runtime API key missing in child environment'}; "
-            "$sec=ConvertTo-SecureString -String $raw -AsPlainText -Force; "
-            "$raw=''; "
-            f"try{{ & '{ps_script_escaped}' -Port {int(port)} -TunnelId '{tunnel_id}' -AuthMode '{auth_mode}' -TargetRoot '{ps_root_escaped}' -ApiKey $sec -NoBrowser{reconf_flag} }} "
-            "finally { $sec.Dispose() }"
-        )
+        child_env = os.environ.copy()
+        if reuse_saved:
+            ps_command = (
+                "$ErrorActionPreference='Stop'; "
+                f"& '{ps_script_escaped}' -Port {int(port)} -TunnelId '{tunnel_id}' -AuthMode '{auth_mode}' -TargetRoot '{ps_root_escaped}' -ReuseSavedApiKey -NoBrowser{reconf_flag}"
+            )
+        else:
+            ps_command = (
+                "$ErrorActionPreference='Stop'; "
+                "$raw=[Environment]::GetEnvironmentVariable('WINOWNER_SETUP_RUNTIME_API_KEY','Process'); "
+                "[Environment]::SetEnvironmentVariable('WINOWNER_SETUP_RUNTIME_API_KEY',$null,'Process'); "
+                "Remove-Item Env:WINOWNER_SETUP_RUNTIME_API_KEY -ErrorAction SilentlyContinue; "
+                "if(-not $raw){throw 'Runtime API key missing in child environment'}; "
+                "$sec=ConvertTo-SecureString -String $raw -AsPlainText -Force; "
+                "$raw=''; "
+                f"try{{ & '{ps_script_escaped}' -Port {int(port)} -TunnelId '{tunnel_id}' -AuthMode '{auth_mode}' -TargetRoot '{ps_root_escaped}' -ApiKey $sec -NoBrowser{reconf_flag} }} "
+                "finally { $sec.Dispose() }"
+            )
+            child_env["WINOWNER_SETUP_RUNTIME_API_KEY"] = runtime_api_key
         argv = [
             "powershell.exe",
             "-NoLogo",
@@ -404,8 +413,6 @@ def build_setup_center_action_hooks(
             "-Command",
             ps_command,
         ]
-        child_env = os.environ.copy()
-        child_env["WINOWNER_SETUP_RUNTIME_API_KEY"] = runtime_api_key
 
         try:
             proc = run_fn(
@@ -423,7 +430,7 @@ def build_setup_center_action_hooks(
         raw_stdout = str(getattr(proc, "stdout", "") or "")
         raw_stderr = str(getattr(proc, "stderr", "") or "")
         rc = int(getattr(proc, "returncode", 1))
-        scrubbed_out = raw_stdout.replace(runtime_api_key, "[REDACTED]")
+        scrubbed_out = raw_stdout.replace(runtime_api_key, "[REDACTED]") if runtime_api_key else raw_stdout
 
         if rc != 0:
             detail = _extract_powershell_error_summary(

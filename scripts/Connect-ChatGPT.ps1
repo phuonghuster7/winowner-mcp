@@ -11,6 +11,7 @@ param(
     [switch]$Reconfigure,
     [ValidateSet('auth_none','oauth')][string]$AuthMode='auth_none',
     [Security.SecureString]$ApiKey=$null,
+    [switch]$ReuseSavedApiKey,
     [string]$TargetRoot='',
     [ValidateRange(2,180)][int]$ReadyTimeoutSeconds=45,
     [switch]$SimulateCutoverFailure
@@ -193,15 +194,27 @@ if($existing){
     }
 }
 
+if(-not $TunnelId -and $ReuseSavedApiKey -and (Test-Path -LiteralPath $profile -PathType Leaf)){
+    $savedYaml=[IO.File]::ReadAllText($profile,[Text.Encoding]::UTF8)
+    if($savedYaml -match '(?m)^\s*tunnel_id:\s*(\S+)\s*$'){$TunnelId=$Matches[1].Trim().ToLower()}
+}
 if(-not $TunnelId){$TunnelId=(Read-Host 'OpenAI tunnel_id').Trim()}
 if($TunnelId -notmatch '^tunnel_(?:[a-z0-9]{32}|[a-z0-9]{4}_[a-z0-9]{32})$'){throw 'Invalid official tunnel ID format'}
 
-$secure=if($null -ne $ApiKey){$ApiKey}else{Read-Host 'Runtime API key (hidden)' -AsSecureString}
-$ptr=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
-try{$apiKeyPlain=[Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)}
-finally{
-    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
-    if($null -eq $ApiKey){$secure.Dispose()}
+$apiKeyPlain=''
+if($ReuseSavedApiKey -and $null -eq $ApiKey){
+    if(-not(Test-Path -LiteralPath $planeKey -PathType Leaf)){throw 'Saved runtime API key missing; enter API key to reconfigure.'}
+    $planeItem=Get-Item -LiteralPath $planeKey -Force
+    if($planeItem.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Refusing reparse-point saved runtime key.'}
+    $apiKeyPlain=([IO.File]::ReadAllText($planeKey,[Text.Encoding]::UTF8)).Trim()
+} else {
+    $secure=if($null -ne $ApiKey){$ApiKey}else{Read-Host 'Runtime API key (hidden)' -AsSecureString}
+    $ptr=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+    try{$apiKeyPlain=[Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)}
+    finally{
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
+        if($null -eq $ApiKey){$secure.Dispose()}
+    }
 }
 if($apiKeyPlain.Length -lt 20){$apiKeyPlain='';throw 'Runtime API key unexpectedly short'}
 

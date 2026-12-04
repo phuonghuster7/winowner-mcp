@@ -21,6 +21,7 @@ Provides:
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime
 import getpass
 import hashlib
 import hmac
@@ -627,6 +628,7 @@ def compute_setup_center_state(
             "status_code": tunnel_status_code,
             "tunnel_id": str(t_info.get("tunnel_id") or ""),
             "auth_mode": str(t_info.get("auth_mode") or ""),
+            "saved_credentials_present": bool(t_info.get("saved_credentials_present", False)),
             "can_restart_saved_tunnel": bool(
                 tunnel_configured
                 and not tunnel_connected
@@ -1603,6 +1605,40 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       vertical-align: middle;
     }
     table.adv-table th { color: var(--text-muted); font-weight: 600; font-size: 11.5px; }
+    .adv-acc {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--surface);
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+    .adv-acc:last-child { margin-bottom: 0; }
+    .adv-acc summary {
+      list-style: none;
+      cursor: pointer;
+      padding: 12px 14px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      user-select: none;
+    }
+    .adv-acc summary::-webkit-details-marker { display: none; }
+    .adv-acc summary:hover { background: var(--surface-subtle); }
+    .adv-acc[open] summary {
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-subtle);
+    }
+    .adv-acc-chevron {
+      color: var(--text-muted);
+      flex-shrink: 0;
+      transition: transform 0.12s ease;
+    }
+    .adv-acc[open] .adv-acc-chevron { transform: rotate(90deg); }
+    .adv-acc-body { padding: 12px 14px 14px; }
     .adv-logs {
       background: var(--surface-subtle);
       border: 1px solid var(--border);
@@ -1938,6 +1974,13 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         </div>
 
         <div id="s3-empty-pane" class="hidden">
+          <div class="copy-strip hidden" id="s3-saved-tid-bar">
+            <div class="copy-strip-meta">
+              <span class="copy-strip-label" id="s3-tid-lbl">Tunnel ID</span>
+              <code class="copy-strip-code" id="s3-tunnel-id-val">—</code>
+            </div>
+            <button type="button" class="btn btn-sm" id="btn-s3-copy-tid">Sao chép</button>
+          </div>
           <div class="callout info" id="s3-info-callout" aria-live="polite">
             <span class="callout-icon" aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
@@ -1947,14 +1990,26 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
               <p class="callout-desc" id="s3-info-desc"></p>
             </div>
           </div>
-          <button type="button" class="btn btn-primary btn-full" id="btn-s3-primary">Hoàn tất với chế độ Chỉ xem</button>
+          <button type="button" class="btn btn-primary btn-full" id="btn-s3-primary">Chuyển sang chế độ xác thực &amp; tiếp tục</button>
+          <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-full hidden" id="btn-s3-open-plugins">
+            <span id="s3-open-plugins-lbl">Mở trang kết nối ChatGPT</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+          </a>
+          <div class="quiet-status-bar hidden" id="s3-wait-bar" aria-live="polite">
+            <span class="quiet-status-left">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span id="s3-wait-text">Đang tự động chờ yêu cầu xác nhận từ ChatGPT</span>
+            </span>
+            <button type="button" class="btn btn-link btn-sm" id="btn-s3-check-now" style="padding:2px 4px;">Kiểm tra ngay</button>
+          </div>
           <div class="secondary-link-row">
-            <button type="button" class="btn btn-link" id="btn-s3-secondary">Đổi sang chế độ cho phép điều khiển</button>
+            <button type="button" class="btn btn-link" id="btn-s3-secondary">Quay lại chế độ Chỉ xem</button>
+            <button type="button" class="btn btn-link hidden" id="btn-s3-reenter">Đổi mã kết nối khác</button>
           </div>
         </div>
       </section>
 
-      <!-- STEP 4: HOÀN TẤT / DONE -->
+      <!-- STEP 4: HOÀN TẤT / DONE (Minimal 6-Element Screen) -->
       <section id="step-view-4" class="hidden">
         <div class="card-header">
           <div class="card-header-row">
@@ -1978,32 +2033,20 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
           </div>
         </div>
 
-        <div id="s4-test-feedback" class="callout hidden" aria-live="polite"></div>
-
         <a href="https://chatgpt.com" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-full" id="btn-open-chatgpt">Mở ChatGPT</a>
 
-        <div class="examples-heading" id="s4-examples-title">Thử nhanh trong ChatGPT:</div>
-        <div class="prompt-row" style="margin-bottom:8px;">
-          <span class="prompt-text" id="ex-prompt-1">Liệt kê các thư mục làm việc hiện có trên máy của tôi</span>
-          <button type="button" class="btn btn-sm" data-copy-target="ex-prompt-1">Sao chép</button>
-        </div>
-        <div class="prompt-row" style="margin-bottom:0;">
-          <span class="prompt-text" id="ex-prompt-2">Xem dung lượng trống của các ổ đĩa trên máy</span>
-          <button type="button" class="btn btn-sm" data-copy-target="ex-prompt-2">Sao chép</button>
-        </div>
+        <button type="button" class="btn btn-full" id="btn-upgrade-access" style="margin-top:10px;">Nâng cấp quyền truy cập</button>
 
         <div class="safety-footer">
-          <div>
-            <button type="button" class="btn btn-link btn-sm" id="btn-revoke-inline" style="padding-left:0;">Thu hồi quyền</button>
+          <div style="display:inline-flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <button type="button" class="btn btn-link btn-sm" id="btn-manage-conn" style="padding-left:0;">Quản lý kết nối</button>
+            <button type="button" class="btn btn-link btn-sm hidden" id="btn-revoke-inline" style="padding-left:0;">Thu hồi quyền</button>
             <span id="revoke-confirm-wrap" class="hidden" style="display:inline-flex; gap:6px; align-items:center;">
               <button type="button" class="btn btn-danger btn-sm" id="btn-revoke-confirm">Xác nhận thu hồi</button>
               <button type="button" class="btn btn-sm" id="btn-revoke-cancel">Hủy</button>
             </span>
           </div>
-          <div style="display:inline-flex; gap:8px; align-items:center;">
-            <button type="button" class="btn btn-link btn-sm" id="btn-test-conn">Kiểm tra</button>
-            <button type="button" class="btn btn-danger-outline btn-sm" id="btn-estop-footer">Dừng khẩn cấp</button>
-          </div>
+          <button type="button" class="btn btn-danger-outline btn-sm" id="btn-estop-footer">Dừng khẩn cấp</button>
         </div>
       </section>
     </main>
@@ -2062,97 +2105,136 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       <div class="drawer-body">
         <div id="adv-feedback" class="callout hidden" aria-live="polite"></div>
 
-        <div class="adv-section">
-          <div class="adv-section-title">
-            <span id="adv-sec-diag">Chẩn đoán &amp; Trạng thái dịch vụ</span>
-            <button type="button" class="btn btn-sm" id="btn-adv-refresh">Làm mới</button>
-          </div>
-          <table class="adv-table">
-            <thead>
-              <tr>
-                <th id="th-component">Thành phần</th>
-                <th id="th-status">Trạng thái</th>
-                <th id="th-detail">Chi tiết</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr><td>Local Service</td><td><span class="pill" id="val-local-service">—</span></td><td id="det-local-service">—</td></tr>
-              <tr><td>Tunnel</td><td><span class="pill" id="val-tunnel">—</span></td><td id="det-tunnel">—</td></tr>
-              <tr><td>ChatGPT</td><td><span class="pill" id="val-chatgpt">—</span></td><td id="det-chatgpt">—</td></tr>
-              <tr><td>Owner Identity</td><td><span class="pill" id="val-owner">—</span></td><td id="det-owner">—</td></tr>
-              <tr><td>Permissions</td><td><span class="pill" id="val-permissions">—</span></td><td id="det-permissions">—</td></tr>
-              <tr><td>Version</td><td><span class="pill" id="val-version">—</span></td><td id="det-version">—</td></tr>
-            </tbody>
-          </table>
-          <div style="margin-top:8px; font-size:12px; color:var(--text-secondary);" id="adv-guidance-box"></div>
-          <div style="margin-top:8px;">
-            <a href="/console" target="_blank" rel="noopener noreferrer" class="btn btn-link btn-sm" style="padding-left:0;" id="adv-console-link">Mở bảng điều khiển Mode B (/console)</a>
-          </div>
-        </div>
-
-        <div class="adv-section">
-          <div class="adv-section-title">
-            <span id="adv-sec-logs">Nhật ký hệ thống (đã ẩn bí mật)</span>
-            <div style="display:flex; gap:6px;">
-              <button type="button" class="btn btn-sm" id="btn-adv-load-logs">Tải nhật ký</button>
-              <button type="button" class="btn btn-sm" id="btn-adv-copy-logs">Sao chép</button>
+        <!-- Accordion 1: Kết nối / Connection (Closed by default) -->
+        <details class="adv-acc" id="adv-acc-conn">
+          <summary>
+            <span id="adv-acc-lbl-conn">Kết nối</span>
+            <svg class="adv-acc-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </summary>
+          <div class="adv-acc-body">
+            <div class="adv-section-title">
+              <span id="adv-sec-diag">Chẩn đoán &amp; Trạng thái dịch vụ</span>
+              <button type="button" class="btn btn-sm" id="btn-adv-refresh">Làm mới</button>
+            </div>
+            <table class="adv-table">
+              <thead>
+                <tr>
+                  <th id="th-component">Thành phần</th>
+                  <th id="th-status">Trạng thái</th>
+                  <th id="th-detail">Chi tiết</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>Local Service</td><td><span class="pill" id="val-local-service">—</span></td><td id="det-local-service">—</td></tr>
+                <tr><td>Tunnel</td><td><span class="pill" id="val-tunnel">—</span></td><td id="det-tunnel">—</td></tr>
+                <tr><td>ChatGPT</td><td><span class="pill" id="val-chatgpt">—</span></td><td id="det-chatgpt">—</td></tr>
+                <tr><td>Owner Identity</td><td><span class="pill" id="val-owner">—</span></td><td id="det-owner">—</td></tr>
+                <tr><td>Permissions</td><td><span class="pill" id="val-permissions">—</span></td><td id="det-permissions">—</td></tr>
+                <tr><td>Version</td><td><span class="pill" id="val-version">—</span></td><td id="det-version">—</td></tr>
+              </tbody>
+            </table>
+            <div style="margin-top:8px;">
+              <a href="/console" target="_blank" rel="noopener noreferrer" class="btn btn-link btn-sm" style="padding-left:0;" id="adv-console-link">Mở bảng điều khiển Mode B (/console)</a>
+            </div>
+            <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">
+              <div class="adv-section-title"><span id="adv-sec-reconfig">Cấu hình lại Tunnel</span></div>
+              <div id="reconfig-error-alert" class="callout danger hidden" role="alert">
+                <div class="callout-body" id="reconfig-error-text"></div>
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="reconfig-tunnel-id" id="lbl-reconfig-tid">Tunnel ID mới</label>
+                <input type="text" id="reconfig-tunnel-id" class="mono-input" placeholder="tunnel_..." autocomplete="off" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="reconfig-runtime-key" id="lbl-reconfig-key">API Key mới</label>
+                <input type="password" id="reconfig-runtime-key" placeholder="Nhập API Key" autocomplete="off" />
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="reconfig-auth-mode" id="lbl-reconfig-mode">Chế độ kết nối</label>
+                <select id="reconfig-auth-mode">
+                  <option value="auth_none" selected>Chỉ xem (Authentication: None — Mặc định Tunnel cục bộ)</option>
+                  <option value="oauth">Cho phép thao tác khi tôi xác nhận (OAuth 2.1)</option>
+                </select>
+              </div>
+              <div class="adv-action-row">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-submit-reconfig">Cấu hình lại Tunnel</button>
+              </div>
             </div>
           </div>
-          <div class="adv-logs" id="adv-logs-box">Chưa tải nhật ký.</div>
-        </div>
+        </details>
 
-        <div class="adv-section">
-          <div class="adv-section-title"><span id="adv-sec-maint">Bảo trì, Cập nhật &amp; Khôi phục</span></div>
-          <div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;" id="adv-version-meta">Version: v1.2.0</div>
-          <div class="adv-action-row">
-            <button type="button" class="btn btn-sm" id="btn-adv-repair">Sửa chữa dịch vụ</button>
-            <button type="button" class="btn btn-sm" id="btn-adv-updates">Kiểm tra cập nhật</button>
-            <button type="button" class="btn btn-sm" id="btn-adv-rollback">Khôi phục bản trước</button>
-          </div>
-        </div>
-
-        <div class="adv-section">
-          <div class="adv-section-title"><span id="adv-sec-reconfig">Cấu hình lại Tunnel</span></div>
-          <div id="reconfig-error-alert" class="callout danger hidden" role="alert">
-            <div class="callout-body" id="reconfig-error-text"></div>
-          </div>
-          <div class="field-group">
-            <label class="field-label" for="reconfig-tunnel-id" id="lbl-reconfig-tid">Tunnel ID mới</label>
-            <input type="text" id="reconfig-tunnel-id" class="mono-input" placeholder="tunnel_..." autocomplete="off" />
-          </div>
-          <div class="field-group">
-            <label class="field-label" for="reconfig-runtime-key" id="lbl-reconfig-key">API Key mới</label>
-            <input type="password" id="reconfig-runtime-key" placeholder="Nhập API Key" autocomplete="off" />
-          </div>
-          <div class="field-group">
-            <label class="field-label" for="reconfig-auth-mode" id="lbl-reconfig-mode">Chế độ kết nối</label>
-            <select id="reconfig-auth-mode">
-              <option value="auth_none" selected>Chỉ xem (Authentication: None — Mặc định Tunnel cục bộ)</option>
-              <option value="oauth">Cho phép thao tác khi tôi xác nhận (OAuth 2.1)</option>
-            </select>
-          </div>
-          <div class="adv-action-row">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-submit-reconfig">Cấu hình lại Tunnel</button>
-          </div>
-
-          <div class="adv-action-row" style="margin-top:14px;">
-            <button type="button" class="btn btn-sm" id="btn-adv-revoke">Thu hồi toàn bộ quyền</button>
-            <button type="button" class="btn btn-danger-outline btn-sm" id="btn-adv-estop">Dừng khẩn cấp</button>
-            <button type="button" class="btn btn-sm" id="btn-adv-logout">Đăng xuất</button>
-          </div>
-
-          <div class="danger-zone">
-            <div style="font-size:13px; font-weight:600; color:var(--danger-text); margin-bottom:4px;" id="adv-uninstall-title">Gỡ cài đặt dịch vụ cục bộ</div>
-            <div style="font-size:12px; color:var(--text-secondary); margin-bottom:8px;" id="adv-uninstall-desc">Dừng và gỡ các dịch vụ nền đã xác minh. Dữ liệu cá nhân và khóa cục bộ vẫn được giữ nguyên.</div>
-            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-              <button type="button" class="btn btn-danger-outline btn-sm" id="btn-adv-uninstall">Gỡ cài đặt</button>
-              <span id="uninstall-confirm-wrap" class="hidden" style="display:inline-flex; gap:6px;">
-                <button type="button" class="btn btn-danger btn-sm" id="btn-adv-uninstall-confirm">Xác nhận gỡ cài đặt</button>
-                <button type="button" class="btn btn-sm" id="btn-adv-uninstall-cancel">Hủy</button>
-              </span>
+        <!-- Accordion 2: Quyền truy cập / Access & Permissions (Closed by default) -->
+        <details class="adv-acc" id="adv-acc-access">
+          <summary>
+            <span id="adv-acc-lbl-access">Quyền truy cập</span>
+            <svg class="adv-acc-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </summary>
+          <div class="adv-acc-body">
+            <div style="font-size:12.5px; color:var(--text-secondary); margin-bottom:10px;" id="adv-guidance-box"></div>
+            <div class="adv-action-row">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-adv-upgrade">Nâng cấp quyền truy cập</button>
+              <button type="button" class="btn btn-sm" id="btn-adv-revoke">Thu hồi toàn bộ quyền</button>
+              <button type="button" class="btn btn-danger-outline btn-sm" id="btn-adv-estop">Dừng khẩn cấp</button>
+              <button type="button" class="btn btn-sm" id="btn-adv-logout">Đăng xuất</button>
             </div>
           </div>
-        </div>
+        </details>
+
+        <!-- Accordion 3: Bảo trì / Maintenance (Closed by default) -->
+        <details class="adv-acc" id="adv-acc-maint">
+          <summary>
+            <span id="adv-acc-lbl-maint">Bảo trì</span>
+            <svg class="adv-acc-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </summary>
+          <div class="adv-acc-body">
+            <div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;" id="adv-version-meta">Version: v1.2.0</div>
+            <div class="adv-action-row">
+              <button type="button" class="btn btn-sm" id="btn-adv-repair">Sửa chữa dịch vụ</button>
+              <button type="button" class="btn btn-sm" id="btn-adv-updates">Kiểm tra cập nhật</button>
+              <button type="button" class="btn btn-sm" id="btn-adv-rollback">Khôi phục bản trước</button>
+            </div>
+          </div>
+        </details>
+
+        <!-- Accordion 4: Nhật ký / Logs (Closed by default; session-first) -->
+        <details class="adv-acc" id="adv-acc-logs">
+          <summary>
+            <span id="adv-acc-lbl-logs">Nhật ký</span>
+            <svg class="adv-acc-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </summary>
+          <div class="adv-acc-body">
+            <div class="adv-section-title" style="flex-wrap:wrap; gap:6px;">
+              <span id="adv-logs-scope-hint" style="font-size:12px; font-weight:500; color:var(--text-muted);">Hiển thị phiên gần nhất (đã ẩn bí mật)</span>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm" id="btn-adv-load-logs">Làm mới</button>
+                <button type="button" class="btn btn-sm" id="btn-adv-toggle-history">Xem lịch sử đầy đủ</button>
+                <button type="button" class="btn btn-sm" id="btn-adv-copy-logs">Sao chép</button>
+              </div>
+            </div>
+            <div class="adv-logs" id="adv-logs-box">Chưa tải nhật ký.</div>
+          </div>
+        </details>
+
+        <!-- Accordion 5: Gỡ cài đặt / Uninstall (Closed by default) -->
+        <details class="adv-acc" id="adv-acc-uninstall">
+          <summary>
+            <span id="adv-acc-lbl-uninstall">Gỡ cài đặt</span>
+            <svg class="adv-acc-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
+          </summary>
+          <div class="adv-acc-body">
+            <div class="danger-zone" style="margin-top:0;">
+              <div style="font-size:13px; font-weight:600; color:var(--danger-text); margin-bottom:4px;" id="adv-uninstall-title">Gỡ cài đặt dịch vụ cục bộ</div>
+              <div style="font-size:12px; color:var(--text-secondary); margin-bottom:8px;" id="adv-uninstall-desc">Dừng và gỡ các dịch vụ nền đã xác minh. Dữ liệu cá nhân và khóa cục bộ vẫn được giữ nguyên.</div>
+              <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <button type="button" class="btn btn-danger-outline btn-sm" id="btn-adv-uninstall">Gỡ cài đặt</button>
+                <span id="uninstall-confirm-wrap" class="hidden" style="display:inline-flex; gap:6px;">
+                  <button type="button" class="btn btn-danger btn-sm" id="btn-adv-uninstall-confirm">Xác nhận gỡ cài đặt</button>
+                  <button type="button" class="btn btn-sm" id="btn-adv-uninstall-cancel">Hủy</button>
+                </span>
+              </div>
+            </div>
+          </div>
+        </details>
       </div>
     </div>
   </div>
@@ -2164,6 +2246,9 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
     let latestState = null;
     let uiOverrideState = null; // 'loading' | 'connecting' | 'connection_failed' | 'reconnecting' | 'offline' | null
     let manualStepView = null;  // 1 | 2 | 3 | 4 | null
+    let upgradeFlowActive = false;
+    let upgradingAccessMode = false;
+    let logViewScope = 'session'; // 'session' | 'all'
     let forceStep2Form = false;
     let step1AutoAdvanced = false;
     let autoStartSavedTunnelAttempted = false;
@@ -2297,14 +2382,19 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         s3Subtitle: 'Kiểm tra phạm vi trước khi xác nhận. Bạn có thể thu hồi bất cứ lúc nào.',
         confirmOwnerBtn: 'Xác nhận cấp quyền chủ máy',
         denyBtn: 'Từ chối',
-        s3WaitTitle: 'Đang chờ yêu cầu xác nhận từ ChatGPT',
-        s3WaitDesc: 'Khi ChatGPT yêu cầu quyền thao tác, thông tin và mã xác nhận sẽ hiện tại đây.',
-        s3RoTitle: 'Đang kết nối ở chế độ Chỉ xem (An toàn)',
-        s3RoDesc: 'ChatGPT chỉ có thể đọc thông tin, không thể sửa tệp hoặc chạy lệnh trên máy của bạn.',
-        s3BtnCheck: 'Kiểm tra yêu cầu',
-        s3BtnGoReady: 'Hoàn tất với chế độ Chỉ xem',
-        s3BtnUseRo: 'Dùng chế độ Chỉ xem',
-        s3BtnSwitchControl: 'Đổi sang chế độ cho phép điều khiển',
+        s3WaitTitle: 'Đang chờ xác nhận đăng nhập từ ChatGPT',
+        s3WaitDesc: 'Mở trang kết nối ChatGPT, chuyển ứng dụng WinOwner sang xác thực OAuth và hoàn tất đăng nhập. Trang này sẽ tự hiện yêu cầu để bạn phê duyệt một lần.',
+        s3RoSavedTitle: 'Tái sử dụng mã kết nối đã lưu — không cần cài đặt lại',
+        s3RoSavedDesc: 'WinOwner sẽ dùng lại Tunnel ID và API Key đã lưu để bật chế độ xác thực chủ máy (OAuth), sau đó giữ một lần phê duyệt quyền ngay tại đây.',
+        s3RoNoSavedTitle: 'Chưa có mã kết nối đầy đủ trên máy',
+        s3RoNoSavedDesc: 'Vui lòng nhập lại Tunnel ID và API Key ở chế độ Cho phép thao tác khi tôi xác nhận.',
+        s3BtnUpgradeSaved: 'Chuyển sang chế độ xác thực & tiếp tục',
+        s3BtnGoStep2Oauth: 'Cấu hình lại với chế độ xác thực',
+        s3BtnOpenPlugins: 'Mở trang kết nối ChatGPT',
+        s3WaitAutoText: 'Đang tự động chờ yêu cầu xác nhận từ ChatGPT',
+        s3BtnCheck: 'Kiểm tra ngay',
+        s3BtnBackRo: 'Quay lại chế độ Chỉ xem',
+        s3BtnReenter: 'Đổi mã kết nối khác',
         consentCodeLbl: 'Mã xác nhận',
         consentAppFallback: 'Ứng dụng ChatGPT',
         consentScopeFolders: 'Thư mục được chọn',
@@ -2315,7 +2405,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         consentOpDestructive: 'Bao gồm thao tác nhạy cảm theo yêu cầu.',
         consentExpiryTpl: 'Tự động hết hạn sau {dur}. Bạn có thể thu hồi bất cứ lúc nào.',
         s4Title: 'Máy tính của bạn đã kết nối!',
-        s4Subtitle: 'Bạn có thể mở ChatGPT và bắt đầu sử dụng ngay bây giờ.',
+        s4Subtitle: 'Kết nối đã sẵn sàng. Bạn có thể mở ChatGPT và sử dụng ngay.',
         s4LblConn: 'Trạng thái:',
         s4ValConn: 'Đã kết nối',
         s4LblPerm: 'Quyền:',
@@ -2323,12 +2413,8 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         permScoped: 'Theo thư mục',
         permOwner: 'Toàn quyền chủ máy',
         btnOpenChatGPT: 'Mở ChatGPT',
-        btnTestConn: 'Kiểm tra',
-        s4TestOk: 'Kết nối hoạt động tốt và đã xác minh phản hồi từ ChatGPT.',
-        s4TestWait: 'Đường truyền sẵn sàng, đang chờ câu lệnh thử từ ChatGPT.',
-        s4ExamplesTitle: 'Thử nhanh trong ChatGPT:',
-        ex1: 'Liệt kê các thư mục làm việc hiện có trên máy của tôi',
-        ex2: 'Xem dung lượng trống của các ổ đĩa trên máy',
+        btnUpgradeAccess: 'Nâng cấp quyền truy cập',
+        btnManageConn: 'Quản lý kết nối',
         btnCopy: 'Sao chép',
         btnCopied: 'Đã sao chép',
         btnRevokeInline: 'Thu hồi quyền',
@@ -2350,16 +2436,23 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         stOfflineRepair: 'Sửa chữa tự động',
         stReconnectingTitle: 'Đang tự động kết nối lại...',
         advTitle: 'Cài đặt nâng cao',
+        advAccConn: 'Kết nối',
+        advAccAccess: 'Quyền truy cập',
+        advAccMaint: 'Bảo trì',
+        advAccLogs: 'Nhật ký',
+        advAccUninstall: 'Gỡ cài đặt',
         advSecDiag: 'Chẩn đoán & Trạng thái dịch vụ',
         advRefresh: 'Làm mới',
         thComp: 'Thành phần',
         thStatus: 'Trạng thái',
         thDetail: 'Chi tiết',
         advConsole: 'Mở bảng điều khiển Mode B (/console)',
-        advSecLogs: 'Nhật ký hệ thống (đã ẩn bí mật)',
-        advLoadLogs: 'Tải nhật ký',
+        advLogsHintSession: 'Đang hiện phiên gần nhất (đã ẩn bí mật)',
+        advLogsHintAll: 'Đang hiện lịch sử đầy đủ (đã ẩn bí mật)',
+        advLoadLogs: 'Làm mới',
+        advShowAllLogs: 'Xem lịch sử đầy đủ',
+        advShowSessionLogs: 'Chỉ xem phiên gần nhất',
         advLogsEmpty: 'Chưa có mục nhật ký nào.',
-        advSecMaint: 'Bảo trì, Cập nhật & Khôi phục',
         advRepair: 'Sửa chữa dịch vụ',
         advUpdates: 'Kiểm tra cập nhật',
         advRollback: 'Khôi phục bản trước',
@@ -2369,6 +2462,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         lblReconfigKey: 'API Key mới',
         lblReconfigMode: 'Chế độ kết nối',
         btnReconfig: 'Cấu hình lại Tunnel',
+        advUpgradeBtn: 'Nâng cấp quyền truy cập',
         advRevoke: 'Thu hồi toàn bộ quyền',
         advLogout: 'Đăng xuất',
         advUninstallTitle: 'Gỡ cài đặt dịch vụ cục bộ',
@@ -2450,14 +2544,19 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         s3Subtitle: 'Review the scope before confirming. You can revoke access anytime.',
         confirmOwnerBtn: 'Confirm Owner Access',
         denyBtn: 'Deny',
-        s3WaitTitle: 'Waiting for authorization request from ChatGPT',
-        s3WaitDesc: 'When ChatGPT requests permission to act on your computer, the summary and code appear here.',
-        s3RoTitle: 'Connected in View-Only (Safe) mode',
-        s3RoDesc: 'ChatGPT can read information safely and cannot modify files or run commands on this PC.',
-        s3BtnCheck: 'Check for requests',
-        s3BtnGoReady: 'Finish in View-Only mode',
-        s3BtnUseRo: 'Use View-Only mode',
-        s3BtnSwitchControl: 'Switch to control-enabled mode',
+        s3WaitTitle: 'Waiting for OAuth sign-in from ChatGPT',
+        s3WaitDesc: 'Open ChatGPT Plugins, switch the WinOwner app to OAuth authentication, and sign in. Your single approval prompt will appear here automatically.',
+        s3RoSavedTitle: 'Saved connection reused — no reinstall needed',
+        s3RoSavedDesc: 'WinOwner will reuse your saved Tunnel ID and API Key to switch to OAuth account mode, then show one clear approval step right here.',
+        s3RoNoSavedTitle: 'Saved connection codes incomplete',
+        s3RoNoSavedDesc: 'Please re-enter your Tunnel ID and API Key with actions enabled.',
+        s3BtnUpgradeSaved: 'Enable OAuth mode & continue',
+        s3BtnGoStep2Oauth: 'Reconfigure with OAuth mode',
+        s3BtnOpenPlugins: 'Open ChatGPT Plugins',
+        s3WaitAutoText: 'Automatically watching for authorization request',
+        s3BtnCheck: 'Check now',
+        s3BtnBackRo: 'Back to View-Only mode',
+        s3BtnReenter: 'Use different codes',
         consentCodeLbl: 'Verification code',
         consentAppFallback: 'ChatGPT App',
         consentScopeFolders: 'Approved folders',
@@ -2468,7 +2567,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         consentOpDestructive: 'Includes sensitive actions as requested.',
         consentExpiryTpl: 'Expires automatically in {dur}. You can revoke anytime.',
         s4Title: 'Your computer is connected!',
-        s4Subtitle: 'Open ChatGPT to start working with your computer right away.',
+        s4Subtitle: 'Your connection is ready. Open ChatGPT to start working right away.',
         s4LblConn: 'Status:',
         s4ValConn: 'Connected',
         s4LblPerm: 'Access:',
@@ -2476,12 +2575,8 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         permScoped: 'Scoped folders',
         permOwner: 'Owner control',
         btnOpenChatGPT: 'Open ChatGPT',
-        btnTestConn: 'Check',
-        s4TestOk: 'Connection is healthy and ChatGPT response is verified.',
-        s4TestWait: 'Connection is active; waiting for a test prompt from ChatGPT.',
-        s4ExamplesTitle: 'Try in ChatGPT:',
-        ex1: 'List my authorized workspaces on this computer',
-        ex2: 'View free disk space on my computer',
+        btnUpgradeAccess: 'Upgrade access permissions',
+        btnManageConn: 'Manage connection',
         btnCopy: 'Copy',
         btnCopied: 'Copied',
         btnRevokeInline: 'Revoke access',
@@ -2503,16 +2598,23 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         stOfflineRepair: 'Auto-repair',
         stReconnectingTitle: 'Reconnecting automatically...',
         advTitle: 'Advanced Settings',
+        advAccConn: 'Connection',
+        advAccAccess: 'Access & Permissions',
+        advAccMaint: 'Maintenance',
+        advAccLogs: 'Logs',
+        advAccUninstall: 'Uninstall',
         advSecDiag: 'Diagnostics & Service Status',
         advRefresh: 'Refresh',
         thComp: 'Component',
         thStatus: 'Status',
         thDetail: 'Detail',
         advConsole: 'Open Mode B Console (/console)',
-        advSecLogs: 'System Logs (redacted)',
-        advLoadLogs: 'Load Logs',
+        advLogsHintSession: 'Showing latest session (redacted)',
+        advLogsHintAll: 'Showing full history (redacted)',
+        advLoadLogs: 'Refresh',
+        advShowAllLogs: 'View full history',
+        advShowSessionLogs: 'Latest session only',
         advLogsEmpty: 'No log entries recorded yet.',
-        advSecMaint: 'Repair, Updates & Rollback',
         advRepair: 'Repair Service',
         advUpdates: 'Check for Updates',
         advRollback: 'Rollback',
@@ -2522,6 +2624,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         lblReconfigKey: 'New API Key',
         lblReconfigMode: 'Connection mode',
         btnReconfig: 'Reconfigure Tunnel',
+        advUpgradeBtn: 'Upgrade access permissions',
         advRevoke: 'Revoke All Access',
         advLogout: 'Sign Out',
         advUninstallTitle: 'Uninstall Local Services',
@@ -2784,6 +2887,12 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
 
       setText('s3-title', T('s3Title'));
       setText('s3-subtitle', T('s3Subtitle'));
+      setText('s3-tid-lbl', T('s2bTidLbl'));
+      setText('btn-s3-copy-tid', T('btnCopy'));
+      setText('s3-open-plugins-lbl', T('s3BtnOpenPlugins'));
+      setText('s3-wait-text', T('s3WaitAutoText'));
+      setText('btn-s3-check-now', T('s3BtnCheck'));
+      setText('btn-s3-reenter', T('s3BtnReenter'));
 
       setText('s4-title', T('s4Title'));
       setText('s4-subtitle', T('s4Subtitle'));
@@ -2791,26 +2900,28 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       setText('s4-val-conn', T('s4ValConn'));
       setText('s4-lbl-perm', T('s4LblPerm'));
       setText('btn-open-chatgpt', T('btnOpenChatGPT'));
-      setText('btn-test-conn', T('btnTestConn'));
-      setText('s4-examples-title', T('s4ExamplesTitle'));
-      setText('ex-prompt-1', T('ex1'));
-      setText('ex-prompt-2', T('ex2'));
-      document.querySelectorAll('[data-copy-target]').forEach((b) => { b.textContent = T('btnCopy'); });
+      setText('btn-upgrade-access', T('btnUpgradeAccess'));
+      setText('btn-manage-conn', T('btnManageConn'));
       setText('btn-revoke-inline', T('btnRevokeInline'));
       setText('btn-revoke-confirm', T('btnRevokeConfirm'));
       setText('btn-revoke-cancel', T('btnCancel'));
 
       setText('adv-drawer-title', T('advTitle'));
+      setText('adv-acc-lbl-conn', T('advAccConn'));
+      setText('adv-acc-lbl-access', T('advAccAccess'));
+      setText('adv-acc-lbl-maint', T('advAccMaint'));
+      setText('adv-acc-lbl-logs', T('advAccLogs'));
+      setText('adv-acc-lbl-uninstall', T('advAccUninstall'));
       setText('adv-sec-diag', T('advSecDiag'));
       setText('btn-adv-refresh', T('advRefresh'));
       setText('th-component', T('thComp'));
       setText('th-status', T('thStatus'));
       setText('th-detail', T('thDetail'));
       setText('adv-console-link', T('advConsole'));
-      setText('adv-sec-logs', T('advSecLogs'));
+      setText('adv-logs-scope-hint', logViewScope === 'all' ? T('advLogsHintAll') : T('advLogsHintSession'));
       setText('btn-adv-load-logs', T('advLoadLogs'));
+      setText('btn-adv-toggle-history', logViewScope === 'all' ? T('advShowSessionLogs') : T('advShowAllLogs'));
       setText('btn-adv-copy-logs', T('btnCopy'));
-      setText('adv-sec-maint', T('advSecMaint'));
       setText('btn-adv-repair', T('advRepair'));
       setText('btn-adv-updates', T('advUpdates'));
       setText('btn-adv-rollback', T('advRollback'));
@@ -2819,6 +2930,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       setText('lbl-reconfig-key', T('lblReconfigKey'));
       setText('lbl-reconfig-mode', T('lblReconfigMode'));
       setText('btn-submit-reconfig', T('btnReconfig'));
+      setText('btn-adv-upgrade', T('advUpgradeBtn'));
       setText('btn-adv-revoke', T('advRevoke'));
       setText('btn-adv-logout', T('advLogout'));
       setText('adv-uninstall-title', T('advUninstallTitle'));
@@ -3250,17 +3362,45 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         showEl('s3-pending-pane', false);
         showEl('s3-empty-pane', true);
         const cg = (st && st.chatgpt_connection) || {};
-        const isViewOnly = !cg.supports_verifiable_owner_identity || cg.last_auth_mode === 'shared_tunnel_bearer';
-        if (isViewOnly) {
-          setText('s3-info-title', T('s3RoTitle'));
-          setText('s3-info-desc', T('s3RoDesc'));
-          setText('btn-s3-primary', T('s3BtnGoReady'));
-          setText('btn-s3-secondary', T('s3BtnSwitchControl'));
-        } else {
+        const td = (st && st.tunnel_details) || {};
+        const tid = String(td.tunnel_id || '').trim();
+        const savedOk = Boolean(td.saved_credentials_present);
+        const isOauthTunnel = String(td.auth_mode || '').toLowerCase() === 'oauth';
+        const isOauthFlow = isOauthTunnel && Boolean(cg.supports_verifiable_owner_identity || upgradeFlowActive);
+
+        showEl('s3-saved-tid-bar', Boolean(tid));
+        setText('s3-tunnel-id-val', tid || '—');
+
+        if (isOauthFlow) {
           setText('s3-info-title', T('s3WaitTitle'));
           setText('s3-info-desc', T('s3WaitDesc'));
-          setText('btn-s3-primary', T('s3BtnCheck'));
-          setText('btn-s3-secondary', T('s3BtnUseRo'));
+          showEl('btn-s3-primary', false);
+          showEl('btn-s3-open-plugins', true);
+          showEl('s3-wait-bar', true);
+          showEl('btn-s3-reenter', true);
+          setText('btn-s3-secondary', T('s3BtnBackRo'));
+        } else if (savedOk) {
+          setText('s3-info-title', T('s3RoSavedTitle'));
+          setText('s3-info-desc', T('s3RoSavedDesc'));
+          showEl('btn-s3-primary', true);
+          const pBtn = document.getElementById('btn-s3-primary');
+          pBtn.disabled = upgradingAccessMode;
+          pBtn.textContent = upgradingAccessMode ? T('btnConnecting') : T('s3BtnUpgradeSaved');
+          showEl('btn-s3-open-plugins', false);
+          showEl('s3-wait-bar', false);
+          showEl('btn-s3-reenter', true);
+          setText('btn-s3-secondary', T('s3BtnBackRo'));
+        } else {
+          setText('s3-info-title', T('s3RoNoSavedTitle'));
+          setText('s3-info-desc', T('s3RoNoSavedDesc'));
+          showEl('btn-s3-primary', true);
+          const pBtn = document.getElementById('btn-s3-primary');
+          pBtn.disabled = false;
+          pBtn.textContent = T('s3BtnGoStep2Oauth');
+          showEl('btn-s3-open-plugins', false);
+          showEl('s3-wait-bar', false);
+          showEl('btn-s3-reenter', false);
+          setText('btn-s3-secondary', T('s3BtnBackRo'));
         }
       }
     }
@@ -3268,6 +3408,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
     function renderStep4(st) {
       const ep = (st && st.effective_permissions) || {};
       const level = String(ep.level || 'READ').toUpperCase();
+      const isControl = (level === 'OWNER' || level === 'SCOPED') && !(st && st.emergency_stop);
       const permPill = document.getElementById('s4-pill-perm');
       if (st && st.emergency_stop) {
         permPill.textContent = T('permRead');
@@ -3282,6 +3423,11 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         permPill.textContent = T('permRead');
         permPill.className = 'pill neutral';
       }
+
+      // Show Upgrade button when at READ level (not E-STOP); hide once SCOPED/OWNER is active
+      showEl('btn-upgrade-access', !isControl && !(st && st.emergency_stop));
+      showEl('btn-revoke-inline', isControl);
+      if (!isControl) showEl('revoke-confirm-wrap', false);
 
       const estopBtn = document.getElementById('btn-estop-footer');
       const isEstop = Boolean(st && st.emergency_stop);
@@ -3322,6 +3468,8 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       const rbBtn = document.getElementById('btn-adv-rollback');
       rbBtn.title = Boolean(vi.rollback_available) ? '' : T('advRollbackNone');
       document.getElementById('btn-adv-estop').textContent = st.emergency_stop ? T('estopResetBtn') : T('estopBtn');
+      const epLvl = String((ep && ep.level) || 'READ').toUpperCase();
+      showEl('btn-adv-upgrade', epLvl === 'READ' && !st.emergency_stop);
     }
 
     function scheduleAutoPoll(activeStep, st) {
@@ -3335,12 +3483,13 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       const cgVerified = Boolean(st.chatgpt_connection && st.chatgpt_connection.verified_read_tool_call);
       const ownerVerified = Boolean(st.owner_identity && st.owner_identity.verified);
       const supportsId = Boolean(st.chatgpt_connection && st.chatgpt_connection.supports_verifiable_owner_identity);
+      const isOauthTunnel = Boolean(st.tunnel_details && String(st.tunnel_details.auth_mode || '').toLowerCase() === 'oauth');
 
       if (activeStep === 1 && !localOk) {
         if (!document.hidden) pollTimer = setTimeout(() => refreshSetupState({ silent: true }), 3000);
       } else if (activeStep === 2 && tunnelConnected && !cgVerified && !forceStep2Form) {
         if (!document.hidden) pollTimer = setTimeout(() => refreshSetupState({ silent: true }), 2500);
-      } else if (activeStep === 3 && cgVerified && !ownerVerified && supportsId) {
+      } else if (activeStep === 3 && !ownerVerified && (supportsId || isOauthTunnel || upgradeFlowActive)) {
         if (!document.hidden) pollTimer = setTimeout(() => refreshSetupState({ silent: true }), 2500);
       } else if (uiOverrideState === 'reconnecting' && reconnectFailures > 0) {
         pollTimer = setTimeout(() => refreshSetupState({ silent: true }), 2500);
@@ -3383,6 +3532,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       const effReadyNow = Boolean(st && st.effective_permissions && st.effective_permissions.owner_control_ready);
       if (manualStepView === 3 && (ownerVerifiedNow || effReadyNow)) {
         manualStepView = null;
+        upgradeFlowActive = false;
         activeStep = backendStep;
       }
 
@@ -3690,9 +3840,37 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       }
     }
 
-    async function loadRedactedLogs() {
+    async function runUpgradeAccessMode() {
+      if (upgradingAccessMode) return;
+      upgradingAccessMode = true;
+      showEl('s3-error-alert', false);
+      setTopProgress(true);
+      if (latestState) renderState(latestState);
       try {
-        const res = await apiCall('/setup/api/logs?limit=40', 'GET');
+        const res = await apiCall('/setup/api/actions/upgrade-access-mode', 'POST', {});
+        upgradingAccessMode = false;
+        upgradeFlowActive = true;
+        manualStepView = 3;
+        if (res.state_snapshot) renderState(res.state_snapshot);
+        else await refreshSetupState();
+      } catch (e) {
+        upgradingAccessMode = false;
+        showEl('s3-error-alert', true);
+        setText('s3-error-text', e.message);
+        if (latestState) renderState(latestState);
+      } finally {
+        setTopProgress(false);
+      }
+    }
+
+    async function loadRedactedLogs(scopeOverride = null) {
+      const targetScope = scopeOverride || logViewScope || 'session';
+      logViewScope = targetScope;
+      setText('adv-logs-scope-hint', targetScope === 'all' ? T('advLogsHintAll') : T('advLogsHintSession'));
+      setText('btn-adv-toggle-history', targetScope === 'all' ? T('advShowSessionLogs') : T('advShowAllLogs'));
+      try {
+        const limit = targetScope === 'all' ? 120 : 60;
+        const res = await apiCall('/setup/api/logs?scope=' + encodeURIComponent(targetScope) + '&limit=' + limit, 'GET');
         const entries = (res && res.entries) || [];
         const box = document.getElementById('adv-logs-box');
         if (entries.length === 0) {
@@ -3731,9 +3909,14 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       document.getElementById('login-overlay').classList.remove('hidden');
     }
 
-    function openAdvancedDrawer() {
+    function openAdvancedDrawer(defaultAccordionId = null) {
+      document.querySelectorAll('#advanced-drawer details.adv-acc').forEach((d) => {
+        d.open = Boolean(defaultAccordionId && d.id === defaultAccordionId);
+      });
       showEl('advanced-drawer', true);
-      loadRedactedLogs();
+      if (defaultAccordionId === 'adv-acc-logs') {
+        loadRedactedLogs(logViewScope);
+      }
       document.getElementById('btn-close-advanced').focus();
     }
 
@@ -3765,7 +3948,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
     window.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('theme-toggle-btn').addEventListener('click', toggleTheme);
       document.getElementById('lang-toggle-btn').addEventListener('click', toggleLanguage);
-      document.getElementById('btn-advanced-settings').addEventListener('click', openAdvancedDrawer);
+      document.getElementById('btn-advanced-settings').addEventListener('click', () => openAdvancedDrawer(null));
       document.getElementById('btn-close-advanced').addEventListener('click', closeAdvancedDrawer);
       document.getElementById('advanced-drawer').addEventListener('click', (ev) => {
         if (ev.target === ev.currentTarget) closeAdvancedDrawer();
@@ -3846,35 +4029,43 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       });
       document.getElementById('btn-verify-conn').addEventListener('click', () => runVerifyConnection(false));
 
-      document.getElementById('btn-s3-primary').addEventListener('click', () => {
-        const cg = (latestState && latestState.chatgpt_connection) || {};
-        const isViewOnly = !cg.supports_verifiable_owner_identity || cg.last_auth_mode === 'shared_tunnel_bearer';
-        if (isViewOnly) { manualStepView = 4; renderState(latestState); }
-        else refreshSetupState();
+      document.getElementById('btn-s3-copy-tid').addEventListener('click', (ev) => {
+        const tid = (document.getElementById('s3-tunnel-id-val').textContent || '').trim();
+        if (tid && tid !== '—') copyTextToClipboard(tid, ev.currentTarget);
       });
-      document.getElementById('btn-s3-secondary').addEventListener('click', () => {
-        const cg = (latestState && latestState.chatgpt_connection) || {};
-        const isViewOnly = !cg.supports_verifiable_owner_identity || cg.last_auth_mode === 'shared_tunnel_bearer';
-        if (isViewOnly) {
+      document.getElementById('btn-s3-primary').addEventListener('click', () => {
+        const td = (latestState && latestState.tunnel_details) || {};
+        if (td.saved_credentials_present) {
+          runUpgradeAccessMode();
+        } else {
           document.getElementById('mode-radio-oauth').checked = true;
           syncModeCardSelection();
           forceStep2Form = true;
           manualStepView = 2;
           renderState(latestState);
-        } else {
-          manualStepView = 4;
-          renderState(latestState);
         }
       });
-
-      document.getElementById('btn-test-conn').addEventListener('click', () => runVerifyConnection(true));
-      document.querySelectorAll('[data-copy-target]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const targetId = btn.getAttribute('data-copy-target');
-          const el = document.getElementById(targetId);
-          if (el) copyTextToClipboard(el.textContent, btn);
-        });
+      document.getElementById('btn-s3-check-now').addEventListener('click', () => refreshSetupState());
+      document.getElementById('btn-s3-reenter').addEventListener('click', () => {
+        document.getElementById('mode-radio-oauth').checked = true;
+        syncModeCardSelection();
+        forceStep2Form = true;
+        manualStepView = 2;
+        renderState(latestState);
       });
+      document.getElementById('btn-s3-secondary').addEventListener('click', () => {
+        upgradeFlowActive = false;
+        manualStepView = 4;
+        renderState(latestState);
+      });
+
+      document.getElementById('btn-upgrade-access').addEventListener('click', () => {
+        showEl('s3-error-alert', false);
+        upgradeFlowActive = true;
+        manualStepView = 3;
+        renderState(latestState);
+      });
+      document.getElementById('btn-manage-conn').addEventListener('click', () => openAdvancedDrawer('adv-acc-conn'));
 
       document.getElementById('btn-revoke-inline').addEventListener('click', () => {
         showEl('btn-revoke-inline', false);
@@ -3888,7 +4079,13 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       document.getElementById('btn-estop-footer').addEventListener('click', runEmergencyStopToggle);
 
       document.getElementById('btn-adv-refresh').addEventListener('click', () => refreshSetupState());
-      document.getElementById('btn-adv-load-logs').addEventListener('click', loadRedactedLogs);
+      document.getElementById('adv-acc-logs').addEventListener('toggle', (ev) => {
+        if (ev.currentTarget.open) loadRedactedLogs(logViewScope);
+      });
+      document.getElementById('btn-adv-load-logs').addEventListener('click', () => loadRedactedLogs(logViewScope));
+      document.getElementById('btn-adv-toggle-history').addEventListener('click', () => {
+        loadRedactedLogs(logViewScope === 'all' ? 'session' : 'all');
+      });
       document.getElementById('btn-adv-copy-logs').addEventListener('click', (ev) => {
         copyTextToClipboard(document.getElementById('adv-logs-box').textContent, ev.currentTarget);
       });
@@ -3896,6 +4093,13 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       document.getElementById('btn-adv-updates').addEventListener('click', runCheckUpdates);
       document.getElementById('btn-adv-rollback').addEventListener('click', runRollback);
       document.getElementById('btn-submit-reconfig').addEventListener('click', () => submitConnectChatGPT(true));
+      document.getElementById('btn-adv-upgrade').addEventListener('click', () => {
+        closeAdvancedDrawer();
+        showEl('s3-error-alert', false);
+        upgradeFlowActive = true;
+        manualStepView = 3;
+        renderState(latestState);
+      });
       document.getElementById('btn-adv-revoke').addEventListener('click', runRevokeAccess);
       document.getElementById('btn-adv-estop').addEventListener('click', runEmergencyStopToggle);
       document.getElementById('btn-adv-logout').addEventListener('click', logoutSetupCenter);
@@ -3988,6 +4192,7 @@ def register_setup_center_routes(
         db_path=db_path,
     )
     hooks = dict(setup_action_hooks or {})
+    server_started_at = time.time()
     state_lock = threading.Lock()
     handoff_lock = threading.Lock()
     handoff_tickets: dict[str, dict[str, Any]] = {}
@@ -4320,10 +4525,14 @@ def register_setup_center_routes(
         if err_resp is not None:
             return err_resp
 
+        scope = str(request.query_params.get("scope") or "session").strip().lower()
+        if scope not in ("session", "all"):
+            scope = "session"
+        default_limit = "120" if scope == "all" else "60"
         try:
-            limit = int(request.query_params.get("limit", "50"))
+            limit = int(request.query_params.get("limit", default_limit))
         except (TypeError, ValueError):
-            limit = 50
+            limit = int(default_limit)
         limit = max(1, min(200, limit))
 
         extra_secrets = tuple(
@@ -4336,7 +4545,7 @@ def register_setup_center_routes(
             if s and len(s) >= 6
         )
 
-        entries: list[dict[str, str]] = []
+        all_parsed: list[tuple[float | None, str, dict[str, str]]] = []
         audit_obj = getattr(getattr(gw, "policy", None), "audit", None)
         audit_path = getattr(audit_obj, "log_path", None) or getattr(getattr(gw, "policy", None), "audit_log_path", None)
         if audit_path is not None:
@@ -4344,7 +4553,7 @@ def register_setup_center_routes(
             if ap.is_file():
                 try:
                     raw_lines = ap.read_text(encoding="utf-8", errors="replace").splitlines()
-                    for line in raw_lines[-limit:]:
+                    for line in raw_lines:
                         line_s = line.strip()
                         if not line_s:
                             continue
@@ -4356,24 +4565,60 @@ def register_setup_center_routes(
                                 dec = str(obj.get("decision") or "INFO")
                                 rsn = str(obj.get("reason") or "")
                                 msg = _scrub_log_text(f"[{dec}] {tool}: {rsn}".strip(), extra_secrets)
-                                entries.append({"timestamp": ts, "source": "audit", "level": dec, "message": msg})
+                                epoch: float | None = None
+                                if ts:
+                                    try:
+                                        epoch = datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
+                                    except ValueError:
+                                        epoch = None
+                                all_parsed.append((epoch, tool, {"timestamp": ts, "source": "audit", "level": dec, "message": msg}))
                                 continue
                         except Exception:
                             pass
-                        entries.append(
-                            {
-                                "timestamp": "",
-                                "source": "audit",
-                                "level": "INFO",
-                                "message": _scrub_log_text(line_s, extra_secrets),
-                            }
+                        all_parsed.append(
+                            (
+                                None,
+                                "",
+                                {
+                                    "timestamp": "",
+                                    "source": "audit",
+                                    "level": "INFO",
+                                    "message": _scrub_log_text(line_s, extra_secrets),
+                                },
+                            )
                         )
                 except Exception:
                     pass
 
+        total_history_count = len(all_parsed)
+        if scope == "all":
+            selected_entries = [item[2] for item in all_parsed[-limit:]]
+        else:
+            session_entries = [
+                item[2]
+                for item in all_parsed
+                if item[0] is not None and item[0] >= (server_started_at - 1.0)
+            ]
+            if not session_entries and all_parsed:
+                # Fall back to events since the latest Setup Center handoff/connect action or last 10 events
+                boundary_idx = max(0, len(all_parsed) - 10)
+                for idx in range(len(all_parsed) - 1, -1, -1):
+                    if all_parsed[idx][1] in ("setup_center_local_handoff", "setup_center_connect_chatgpt"):
+                        boundary_idx = idx
+                        break
+                session_entries = [item[2] for item in all_parsed[boundary_idx:]]
+            selected_entries = session_entries[-limit:]
+
         return JSONResponse(
             status_code=200,
-            content={"ok": True, "count": len(entries), "entries": entries[-limit:]},
+            content={
+                "ok": True,
+                "scope": scope,
+                "count": len(selected_entries),
+                "total_history_count": total_history_count,
+                "has_more_history": total_history_count > len(selected_entries),
+                "entries": selected_entries,
+            },
         )
 
     @app.get("/setup/api/pairing/challenges")
@@ -4836,8 +5081,124 @@ def register_setup_center_routes(
             content={"ok": True, "summary": safe_summary, "state_snapshot": _current_snapshot(force_live=True)},
         )
 
-    # ------------------------------------------------------------------
-    # Action 3: Verify Connection (Never Fakes CHATGPT_CONNECTED!)
+    @app.post("/setup/api/actions/upgrade-access-mode")
+    async def setup_action_upgrade_access_mode(request: Request) -> Response:
+        _, err_resp = authenticate_request(request, require_csrf=True)
+        if err_resp is not None:
+            return err_resp
+
+        with state_lock:
+            t_info_ov = runtime_overrides.get("tunnel_info")
+            fallback_tunnel = bool(runtime_overrides.get("using_fallback_tunnel_override", False))
+
+        if "tunnel_probe" in hooks and not fallback_tunnel:
+            t_probe = hooks["tunnel_probe"]()
+        elif fallback_tunnel and isinstance(t_info_ov, dict):
+            t_probe = dict(t_info_ov)
+        else:
+            t_probe = _default_tunnel_probe(PROJECT_ROOT, port=adapter_port)
+
+        tunnel_id = str(t_probe.get("tunnel_id") or "").strip().lower()
+        saved_ok = bool(t_probe.get("saved_credentials_present", False)) or (
+            fallback_tunnel and bool(t_probe.get("configured", False)) and TUNNEL_ID_REGEX.match(tunnel_id)
+        )
+        if not saved_ok or not TUNNEL_ID_REGEX.match(tunnel_id):
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "ok": False,
+                    "error": "saved_credentials_unavailable",
+                    "error_description": "Saved Tunnel ID or encrypted runtime API Key is unavailable; please re-enter credentials to switch modes.",
+                },
+            )
+
+        target_hook_payload = {
+            "tunnel_id": tunnel_id,
+            "runtime_api_key": "",
+            "reuse_saved_credentials": True,
+            "reconfigure": True,
+            "auth_mode": "oauth",
+        }
+
+        if "upgrade_access_mode" in hooks:
+            try:
+                hook_res = await asyncio.to_thread(hooks["upgrade_access_mode"], target_hook_payload)
+            except Exception as exc:
+                return JSONResponse(
+                    status_code=400,
+                    content={"ok": False, "error": "upgrade_access_failed", "error_description": redact_secrets(str(exc))},
+                )
+            used_fallback = False
+        elif "reconfigure_tunnel" in hooks:
+            try:
+                hook_res = await asyncio.to_thread(hooks["reconfigure_tunnel"], target_hook_payload)
+            except Exception as exc:
+                return JSONResponse(
+                    status_code=400,
+                    content={"ok": False, "error": "upgrade_access_failed", "error_description": redact_secrets(str(exc))},
+                )
+            used_fallback = False
+        elif not hooks and _saved_tunnel_files_present(PROJECT_ROOT):
+            # Real script execution when hooks dict was not injected explicitly
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "ok": False,
+                    "error": "upgrade_hook_unavailable",
+                    "error_description": "Live reconfigure hook is unavailable in this server process.",
+                },
+            )
+        else:
+            hook_res = {
+                "action": "upgrade_access_mode",
+                "tunnel_id": tunnel_id,
+                "auth_mode": "oauth",
+                "status": "TUNNEL_RECONFIGURE_PASS",
+                "readyz_ok": True,
+                "message_en": "Switched saved tunnel to verified OAuth account mode without re-entering API Key.",
+                "message_vi": "Đã chuyển đường truyền đã lưu sang chế độ xác thực tài khoản mà không cần nhập lại API Key.",
+            }
+            used_fallback = True
+
+        if not hook_res.get("rolled_back", False):
+            try:
+                with pers._db() as conn:
+                    conn.execute("DELETE FROM chatgpt_handshake_state WHERE id = 1")
+                    conn.execute(
+                        "UPDATE chatgpt_connection_state SET last_auth_mode = 'oauth', supports_verifiable_owner_identity = 1 WHERE id = 1"
+                    )
+            except Exception:
+                pass
+
+        with state_lock:
+            if used_fallback:
+                runtime_overrides["tunnel_info"] = {
+                    **dict(t_probe),
+                    "connected": True,
+                    "configured": True,
+                    "readyz_ok": True,
+                    "status_code": str(hook_res.get("status") or "TUNNEL_READY"),
+                    "tunnel_id": tunnel_id,
+                    "auth_mode": "oauth",
+                    "saved_credentials_present": True,
+                }
+                runtime_overrides["using_fallback_tunnel_override"] = True
+            else:
+                runtime_overrides["tunnel_info"] = None
+                runtime_overrides["using_fallback_tunnel_override"] = False
+
+        safe_summary = redact_secrets({k: v for k, v in dict(hook_res).items() if k != "runtime_api_key"})
+        gw.policy.audit.log_event(
+            tool_name="setup_center_upgrade_access_mode",
+            tier="SECURITY",
+            decision="ALLOW",
+            reason=f"Upgraded saved tunnel ({tunnel_id}) to OAuth access mode via Setup Center",
+            result_summary=safe_summary,
+        )
+        return JSONResponse(
+            status_code=200,
+            content={"ok": True, "summary": safe_summary, "state_snapshot": _current_snapshot(force_live=True)},
+        )
     # ------------------------------------------------------------------
     @app.post("/setup/api/actions/verify-connection")
     async def setup_action_verify_connection(request: Request) -> Response:
