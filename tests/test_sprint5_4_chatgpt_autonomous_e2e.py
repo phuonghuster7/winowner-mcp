@@ -346,15 +346,15 @@ class Test01_PersonalPluginContract:
         pr_resp = client.get("/.well-known/oauth-protected-resource")
         assert pr_resp.status_code == 200
         pr_data = pr_resp.json()
-        assert pr_data["resource"] == "mcp-autonomous"
+        assert pr_data["resource"] == "http://127.0.0.1:8768/mcp"
         assert "mcp:autonomous" in pr_data["scopes_supported"]
 
         # 2. GET /.well-known/oauth-authorization-server
         as_resp = client.get("/.well-known/oauth-authorization-server")
         assert as_resp.status_code == 200
         as_data = as_resp.json()
-        assert as_data["authorization_endpoint"] == "/oauth/authorize"
-        assert as_data["token_endpoint"] == "/oauth/token"
+        assert as_data["authorization_endpoint"].endswith("/oauth/authorize")
+        assert as_data["token_endpoint"].endswith("/oauth/token")
         assert "authorization_code" in as_data["grant_types_supported"]
         assert "refresh_token" in as_data["grant_types_supported"]
         assert "S256" in as_data["code_challenge_methods_supported"]
@@ -871,18 +871,24 @@ class Test03_LiveAIRequirementAndHonesty:
 class Test04_AccountMigrationAndCredentialIsolation:
     """Verify Connect-ChatGPTAccount.ps1 and multi-account credential isolation."""
 
-    def test_10_powershell_migration_dryrun_verification(self):
+    def test_10_powershell_migration_dryrun_verification(self, tmp_path: Path):
         """Verify scripts/Connect-ChatGPTAccount.ps1 -Simulated -DryRun succeeds and emits report."""
         script_path = PROJECT_ROOT / "scripts" / "Connect-ChatGPTAccount.ps1"
         assert script_path.exists(), f"Missing script {script_path}"
 
+        target_root = tmp_path / "migration_dryrun_target"
+        (target_root / "runtime" / "logs").mkdir(parents=True, exist_ok=True)
+
         res = subprocess.run(
             [
                 "powershell.exe",
+                "-NoProfile",
                 "-ExecutionPolicy",
                 "Bypass",
                 "-File",
                 str(script_path),
+                "-TargetRoot",
+                str(target_root),
                 "-Simulated",
                 "-DryRun",
             ],
@@ -895,7 +901,7 @@ class Test04_AccountMigrationAndCredentialIsolation:
         assert "LiveProfileUntouched: True" in res.stdout
 
         # Verify generated JSON report
-        report_path = PROJECT_ROOT / "runtime" / "logs" / "account-migration-report.json"
+        report_path = target_root / "runtime" / "logs" / "account-migration-report.json"
         assert report_path.exists(), "account-migration-report.json not generated"
         report = json.loads(report_path.read_text(encoding="utf-8"))
         assert report["overall_status"] == "PASS"

@@ -7,30 +7,36 @@ from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
+_CACHED_KEY: tuple[str, int] | None = None
 _CACHED_RELEASE_IDENTITY: dict[str, Any] | None = None
 
 
 def get_release_identity() -> dict[str, Any]:
-    global _CACHED_RELEASE_IDENTITY
-    if _CACHED_RELEASE_IDENTITY is not None:
-        return dict(_CACHED_RELEASE_IDENTITY)
+    global _CACHED_KEY, _CACHED_RELEASE_IDENTITY
 
     manifest_paths = [
+        PROJECT_ROOT / "release-manifest.json",
         PROJECT_ROOT / "dist" / "release-manifest.json",
         PROJECT_ROOT / "runtime" / "evidence" / "release-evidence-manifest.json",
     ]
     manifest_data: dict[str, Any] = {}
+    chosen_key: tuple[str, int] = ("", 0)
     for mp in manifest_paths:
         if mp.exists():
             try:
                 data = json.loads(mp.read_text(encoding="utf-8"))
                 if data.get("version"):
                     manifest_data = data
+                    chosen_key = (str(mp), mp.stat().st_mtime_ns)
                     break
             except Exception:
                 pass
 
-    rel_version = str(manifest_data.get("version") or "v1.1.0")
+    if _CACHED_RELEASE_IDENTITY is not None and _CACHED_KEY == chosen_key and chosen_key[0]:
+        return dict(_CACHED_RELEASE_IDENTITY)
+
+    raw_version = str(manifest_data.get("version") or "v1.2.0").strip()
+    rel_version = raw_version if raw_version.startswith("v") else f"v{raw_version}"
     source_commit = str(manifest_data.get("source_commit") or "")
     build_id = str(manifest_data.get("build_id") or "")
     zip_sha256 = str(manifest_data.get("zip_sha256") or "")
@@ -51,6 +57,7 @@ def get_release_identity() -> dict[str, Any]:
         except Exception:
             source_commit = "unknown"
 
+    _CACHED_KEY = chosen_key
     _CACHED_RELEASE_IDENTITY = {
         "release_version": rel_version,
         "source_commit": source_commit,

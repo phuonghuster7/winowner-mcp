@@ -247,10 +247,10 @@ class TestSprint54_SecurityPenetration:
             res = client.get(path)
             assert res.status_code == 200, f"Failed GET {path}"
             data = res.json()
-            assert data["authorization_endpoint"] == "/oauth/authorize"
-            assert data["token_endpoint"] == "/oauth/token"
-            assert data["revocation_endpoint"] == "/oauth/revoke"
-            assert data["registration_endpoint"] == "/oauth/register"
+            assert data["authorization_endpoint"].endswith("/oauth/authorize")
+            assert data["token_endpoint"].endswith("/oauth/token")
+            assert data["revocation_endpoint"].endswith("/oauth/revoke")
+            assert data["registration_endpoint"].endswith("/oauth/register")
             assert data["code_challenge_methods_supported"] == ["S256"]
             assert "authorization_code" in data["grant_types_supported"]
             assert "refresh_token" in data["grant_types_supported"]
@@ -264,7 +264,7 @@ class TestSprint54_SecurityPenetration:
             )
             assert unauth_res.status_code == 401
             www_auth = unauth_res.headers.get("www-authenticate", "")
-            assert 'resource_metadata="/.well-known/oauth-protected-resource"' in www_auth
+            assert f'/.well-known/oauth-protected-resource{endpoint}"' in www_auth
             assert 'scope="mcp:autonomous"' in www_auth
 
         # 4. tools/list on /mcp and /mcp/autonomous includes securitySchemes on all 6 Cloud-Safe tools
