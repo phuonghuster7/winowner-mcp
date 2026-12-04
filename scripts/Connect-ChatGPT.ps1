@@ -408,15 +408,17 @@ mcp:
     }
 
     if(-not $NoStart){
+        $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
         if(-not $hadExistingTask){
             $powershell=Join-Path $PSHOME 'powershell.exe'
             $args='-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "'+$runner+'"'
             $action=New-ScheduledTaskAction -Execute $powershell -Argument $args -WorkingDirectory $root
             $trigger=New-ScheduledTaskTrigger -AtLogOn -User $user
             $principal=New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-            $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
             Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings | Out-Null
             $createdTask=$true
+        } else {
+            Set-ScheduledTask -TaskName $taskName -Settings $settings | Out-Null
         }
         Remove-Item -LiteralPath $healthUrlFile -Force -ErrorAction SilentlyContinue
         Start-ScheduledTask -TaskName $taskName
@@ -502,7 +504,7 @@ mcp:
                     $action=New-ScheduledTaskAction -Execute $powershell -Argument $args -WorkingDirectory $root
                     $trigger=New-ScheduledTaskTrigger -AtLogOn -User $user
                     $principal=New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-                    $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
+                    $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
                     Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings | Out-Null
                 }
                 if($wasTaskRunning -and (-not $NoStart)){

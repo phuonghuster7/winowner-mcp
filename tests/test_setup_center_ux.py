@@ -1409,6 +1409,16 @@ def test_guided_step2_handshake_tracking_tunnel_metadata_and_dark_theme():
         assert probe_res["status_code"] == "TUNNEL_NOT_RUNNING"
         assert probe_res["tunnel_id"] == "tunnel_abcdef0123456789abcdef0123456789"
         assert probe_res["auth_mode"] == "auth_none"
+        assert probe_res["saved_credentials_present"] is False
+
+        # Saved credentials probe turns True only when all 4 required regular files exist
+        sec_dir = Path(env["td"]) / "probe_root" / "runtime" / "secrets"
+        sec_dir.mkdir(parents=True, exist_ok=True)
+        (sec_dir / "tunnel_control_plane.key").write_text("dummy_dpapi", encoding="utf-8")
+        (sec_dir / "tunnel_mcp_auth_header.key").write_text("dummy_dpapi", encoding="utf-8")
+        (yaml_dir / "tunnel-client.exe").write_bytes(b"MZ")
+        probe_saved = _default_tunnel_probe(Path(env["td"]) / "probe_root", port=19768)
+        assert probe_saved["saved_credentials_present"] is True
 
         a_client = env["adapter_client"]
         ws = env["ws"]
@@ -1498,6 +1508,10 @@ def test_guided_step2_handshake_tracking_tunnel_metadata_and_dark_theme():
             "https://chatgpt.com/plugins",
             "https://chatgpt.com/?q=",
             'data-s2-stage="tunnel_not_running"',
+            'id="s2-resume-pane"',
+            'id="btn-start-saved-tunnel"',
+            "start-saved-tunnel",
+            "isViewOnlyReady",
             'id="s2-stopped-alert"',
             'id="s2b-tid-bar"',
             'id="s2b-tunnel-id-val"',
@@ -1507,6 +1521,7 @@ def test_guided_step2_handshake_tracking_tunnel_metadata_and_dark_theme():
             'id="btn-open-chatgpt-prompt"',
             "awaiting_plugin",
             "awaiting_tool_call",
+            "saved_tunnel_paused",
             "manualStepView = null;",
         ):
             assert marker in html, f"Missing Minimal Guided Step 2 marker: {marker}"
@@ -1540,6 +1555,68 @@ def test_guided_step2_handshake_tracking_tunnel_metadata_and_dark_theme():
             assert chk.returncode == 0, f"Inline JS syntax error: {chk.stderr}"
     finally:
         shutil.rmtree(env["td"], ignore_errors=True)
+
+
+def test_start_saved_tunnel_csrf_and_auto_resume_hook():
+    """Verify POST /setup/api/actions/start-saved-tunnel security boundaries and state recovery."""
+    env = _build_dual_surface_env(profile="read_only")
+    try:
+        c_client = env["console_client"]
+        # 1. Requires owner session + CSRF
+        assert c_client.post("/setup/api/actions/start-saved-tunnel", json={}).status_code == 401
+        csrf_tok = _login_setup_center(c_client)
+        assert c_client.post("/setup/api/actions/start-saved-tunnel", json={}).status_code == 403
+
+        # 2. Without hook and without saved tunnel files -> honest 400 saved_tunnel_missing
+        miss = c_client.post("/setup/api/actions/start-saved-tunnel", headers={"X-CSRF-Token": csrf_tok}, json={})
+        assert miss.status_code == 400
+        assert miss.json()["error"] == "saved_tunnel_missing"
+
+        # 3. With active start_saved_tunnel + tunnel_probe hooks -> resumes connected=True without API key
+        probe_state = {
+            "connected": False,
+            "configured": True,
+            "readyz_ok": False,
+            "status_code": "TUNNEL_NOT_RUNNING",
+            "tunnel_id": "tunnel_abcdef0123456789abcdef0123456789",
+            "auth_mode": "auth_none",
+            "saved_credentials_present": True,
+        }
+
+        def _fake_resume(_payload):
+            probe_state["connected"] = True
+            probe_state["readyz_ok"] = True
+            probe_state["status_code"] = "TUNNEL_READY"
+            return {"action": "start_saved_tunnel", "connected": True, "status": "TUNNEL_READY"}
+
+        app_hooks = create_web_console_app(
+            gateway=env["gw"],
+            owner_password=TEST_CONSOLE_SECRET,
+            oauth_persistence=env["adapter_client"].app.state.oauth_persistence,
+            oauth_signing_key=TEST_OAUTH_SIGNING_KEY,
+            owner_admin_token=TEST_OWNER_ADMIN_TOKEN,
+            db_path=env["paths"].oauth_db_path,
+            setup_action_hooks={
+                "tunnel_probe": lambda: dict(probe_state),
+                "start_saved_tunnel": _fake_resume,
+            },
+        )
+        hc = TestClient(app_hooks)
+        h_csrf = _login_setup_center(hc)
+
+        before = hc.get("/setup/api/state").json()
+        assert before["tunnel_details"]["connected"] is False
+        assert before["tunnel_details"]["can_restart_saved_tunnel"] is True
+
+        resumed = hc.post("/setup/api/actions/start-saved-tunnel", headers={"X-CSRF-Token": h_csrf}, json={})
+        assert resumed.status_code == 200, resumed.text
+        snap = resumed.json()["state_snapshot"]
+        assert snap["tunnel_details"]["connected"] is True
+        assert snap["tunnel_details"]["can_restart_saved_tunnel"] is False
+        assert snap["tunnel_details"]["status_code"] == "TUNNEL_READY"
+    finally:
+        shutil.rmtree(env["td"], ignore_errors=True)
+
 
 
 

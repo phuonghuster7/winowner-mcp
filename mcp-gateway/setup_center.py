@@ -29,6 +29,7 @@ import math
 import os
 import re
 import secrets
+import subprocess
 import sys
 import threading
 import time
@@ -148,11 +149,35 @@ def _default_local_service_probe(port: int = 8768) -> bool:
         return False
 
 
+def _is_nonreparse_regular_file(path: Path) -> bool:
+    """Return True if path exists as a regular non-reparse, non-symlink file."""
+    try:
+        if not path.is_file() or path.is_symlink():
+            return False
+        st = os.lstat(path)
+        attrs = getattr(st, "st_file_attributes", 0)
+        return not bool(attrs & 0x0400)
+    except OSError:
+        return False
+
+
+def _saved_tunnel_files_present(root: Path) -> bool:
+    """Return True if all 4 required saved-tunnel files exist as regular non-reparse files."""
+    required = (
+        root / "runtime" / "tunnel" / "winowner.yaml",
+        root / "runtime" / "secrets" / "tunnel_control_plane.key",
+        root / "runtime" / "secrets" / "tunnel_mcp_auth_header.key",
+        root / "runtime" / "tunnel" / "tunnel-client.exe",
+    )
+    return all(_is_nonreparse_regular_file(p) for p in required)
+
+
 def _default_tunnel_probe(root: Path, port: int = 8768) -> dict[str, Any]:
     """Probe local tunnel readiness via health-url.txt /readyz and non-secret winowner.yaml metadata."""
     health_url_file = root / "runtime" / "tunnel" / "health-url.txt"
     profile_file = root / "runtime" / "tunnel" / "winowner.yaml"
     configured = profile_file.is_file()
+    saved_credentials_present = _saved_tunnel_files_present(root)
     tunnel_id = ""
     auth_mode = ""
     if configured:
@@ -195,6 +220,7 @@ def _default_tunnel_probe(root: Path, port: int = 8768) -> dict[str, Any]:
         "status_code": detail,
         "tunnel_id": tunnel_id,
         "auth_mode": auth_mode,
+        "saved_credentials_present": bool(saved_credentials_present),
     }
 
 
@@ -601,6 +627,11 @@ def compute_setup_center_state(
             "status_code": tunnel_status_code,
             "tunnel_id": str(t_info.get("tunnel_id") or ""),
             "auth_mode": str(t_info.get("auth_mode") or ""),
+            "can_restart_saved_tunnel": bool(
+                tunnel_configured
+                and not tunnel_connected
+                and bool(t_info.get("saved_credentials_present", False))
+            ),
         },
         "chatgpt_connection": {
             "verified_read_tool_call": chatgpt_verified,
@@ -1797,6 +1828,36 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
           </form>
         </div>
 
+        <!-- Sub-phase 2R: Saved Tunnel Paused — Auto-Resume Without Re-Entering API Key -->
+        <div id="s2-resume-pane" class="hidden">
+          <div class="status-header-row">
+            <span class="pill amber"><span class="dot"></span><span id="s2r-badge">Đường truyền đang tạm dừng</span></span>
+            <button type="button" class="btn btn-link btn-sm" id="btn-resume-change-tunnel">Đổi mã kết nối</button>
+          </div>
+
+          <div class="copy-strip" id="s2r-tid-bar">
+            <div class="copy-strip-meta">
+              <span class="copy-strip-label" id="s2r-tid-lbl">Tunnel ID</span>
+              <code class="copy-strip-code" id="s2r-tunnel-id-val">—</code>
+            </div>
+            <button type="button" class="btn btn-sm" id="btn-copy-resume-tunnel-id">Sao chép</button>
+          </div>
+
+          <p class="step2b-lead" id="s2r-lead">Đường truyền đã được lưu sẵn trên máy. WinOwner có thể khởi động lại ngay mà không cần nhập lại API Key.</p>
+
+          <div id="s2r-error-alert" class="callout danger hidden" role="alert">
+            <span class="callout-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+            </span>
+            <div class="callout-body">
+              <div class="callout-title" id="s2r-error-title">Không thể tự khởi động lại đường truyền.</div>
+              <p class="callout-desc" id="s2r-error-text"></p>
+            </div>
+          </div>
+
+          <button type="button" class="btn btn-primary btn-full" id="btn-start-saved-tunnel">Khởi động lại đường truyền</button>
+        </div>
+
         <!-- Sub-phase 2B: Tunnel Ready — Single Progressive Action -->
         <div id="s2-verify-pane" class="hidden">
           <div class="status-header-row">
@@ -2105,6 +2166,9 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
     let manualStepView = null;  // 1 | 2 | 3 | 4 | null
     let forceStep2Form = false;
     let step1AutoAdvanced = false;
+    let autoStartSavedTunnelAttempted = false;
+    let resumingSavedTunnel = false;
+    let resumeErrorDetail = '';
     let connectErrorDetail = '';
     let step1ErrorDetail = '';
     let pollTimer = null;
@@ -2214,9 +2278,14 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         s2bOpenChatGpt: 'Mở trang kết nối ChatGPT',
         s2bPluginGuide: 'Xem hướng dẫn có ảnh minh họa',
         s2bPluginOk: 'Đã kết nối ứng dụng trên ChatGPT',
-        s2bPromptLead: 'Gửi câu lệnh kiểm tra chỉ đọc bên dưới trong ChatGPT để hoàn tất kết nối.',
+        s2bPromptLead: 'Mở ChatGPT, bật ứng dụng WinOwner trong khung chat rồi gửi câu lệnh chỉ đọc bên dưới — trang này sẽ tự chuyển bước.',
         s2bTestPrompt: 'Dùng WinOwner liệt kê danh sách workspace và trạng thái máy tính của tôi (chỉ đọc)',
         s2bOpenPrompt: 'Mở ChatGPT và gửi câu lệnh thử',
+        s2rBadge: 'Đường truyền đang tạm dừng',
+        s2rLead: 'Đường truyền đã được lưu sẵn trên máy. WinOwner có thể khởi động lại ngay mà không cần nhập lại API Key.',
+        s2rBtnStart: 'Khởi động lại đường truyền',
+        s2rBtnStarting: 'Đang khởi động lại đường truyền...',
+        s2rErrTitle: 'Không thể tự khởi động lại đường truyền.',
         s2bWaitPlugin: 'Đang tự động theo dõi kết nối từ ChatGPT',
         s2bWaitTool: 'Tự động chuyển bước ngay khi ChatGPT phản hồi',
         s2bConnected: 'Đã xác minh kết nối · Đang chuyển bước...',
@@ -2362,9 +2431,14 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         s2bOpenChatGpt: 'Open ChatGPT Plugins',
         s2bPluginGuide: 'View illustrated step-by-step guide',
         s2bPluginOk: 'App connected in ChatGPT',
-        s2bPromptLead: 'Send the read-only verification prompt below inside ChatGPT to finish connecting.',
+        s2bPromptLead: 'Open ChatGPT, enable the WinOwner app in chat, and send the read-only prompt below — this page advances automatically.',
         s2bTestPrompt: 'Use WinOwner to list my workspaces and check read-only computer status',
         s2bOpenPrompt: 'Open ChatGPT & send test prompt',
+        s2rBadge: 'Saved connection paused',
+        s2rLead: 'Your connection is already saved on this PC. WinOwner can restart it right away without re-entering your API Key.',
+        s2rBtnStart: 'Restart connection',
+        s2rBtnStarting: 'Restarting connection...',
+        s2rErrTitle: 'Could not restart the saved connection.',
         s2bWaitPlugin: 'Automatically watching for ChatGPT connection',
         s2bWaitTool: 'Automatically advancing as soon as ChatGPT responds',
         s2bConnected: 'Connection verified · Advancing...',
@@ -2687,6 +2761,13 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       setText('btn-open-cred-guide', T('btnNoCode'));
       setText('btn-cancel-change-tunnel', T('btnCancelChange'));
 
+      setText('s2r-badge', T('s2rBadge'));
+      setText('btn-resume-change-tunnel', T('btnChangeTunnel'));
+      setText('s2r-tid-lbl', T('s2bTidLbl'));
+      setText('btn-copy-resume-tunnel-id', T('btnCopy'));
+      setText('s2r-lead', T('s2rLead'));
+      setText('s2r-error-title', T('s2rErrTitle'));
+      setText('btn-start-saved-tunnel', resumingSavedTunnel ? T('s2rBtnStarting') : T('s2rBtnStart'));
       setText('s2b-badge', T('s2bBadge'));
       setText('btn-change-tunnel', T('btnChangeTunnel'));
       setText('s2b-tid-lbl', T('s2bTidLbl'));
@@ -2776,9 +2857,14 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       const pending = (st.pending_challenges || []).length;
       const ownerVerified = Boolean(st.owner_identity && st.owner_identity.verified);
       const effReady = Boolean(st.effective_permissions && st.effective_permissions.owner_control_ready);
-      if (st.emergency_stop) return 4;
+      const cg = st.chatgpt_connection || {};
+      const isViewOnlyReady = Boolean(
+        st.ui_state === 'ready_read_only' &&
+        pending === 0 &&
+        (!cg.supports_verifiable_owner_identity || cg.last_auth_mode === 'shared_tunnel_bearer')
+      );
+      if (st.emergency_stop || effReady || ownerVerified || isViewOnlyReady) return 4;
       if (pending > 0 && !ownerVerified) return 3;
-      if (effReady || ownerVerified) return 4;
       return 3;
     }
 
@@ -2799,7 +2885,8 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       const cgOk = Boolean(st && st.chatgpt_connection && st.chatgpt_connection.verified_read_tool_call);
       const ownerOk = Boolean(st && st.owner_identity && st.owner_identity.verified);
       const ctrlOk = Boolean(st && st.effective_permissions && st.effective_permissions.owner_control_ready);
-      const completed = [localOk, cgOk, ownerOk || (cgOk && activeStep === 4), ctrlOk || (cgOk && activeStep === 4)];
+      const readyComplete = Boolean(ctrlOk || (cgOk && activeStep === 4 && st && st.ui_state === 'ready_read_only'));
+      const completed = [localOk, cgOk, ownerOk || readyComplete, readyComplete];
       const maxStep = maxAllowedStep(st);
 
       for (let i = 1; i <= 4; i++) {
@@ -2818,7 +2905,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         node.className = 'step-node';
         if (isError) {
           node.textContent = '!';
-        } else if (isDone || (i === 4 && ctrlOk)) {
+        } else if (isDone || (i === 4 && readyComplete)) {
           node.appendChild(createIconSvg('check'));
         } else {
           node.textContent = String(i);
@@ -2907,7 +2994,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         buildBanner('info', 'shield', T('stWaitingAuthTitle'), [
           { cls: 'btn btn-primary btn-sm', label: T('stWaitingAuthAction'), onClick: () => { manualStepView = 3; renderState(latestState); } }
         ], false);
-      } else if (uiState === 'reconnecting') {
+      } else if (uiState === 'reconnecting' && reconnectFailures > 0) {
         buildBanner('info', 'SPINNER', T('stReconnectingTitle'), [], false);
       }
     }
@@ -2962,15 +3049,32 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       const cg = (st && st.chatgpt_connection) || {};
       const tunnelConnected = Boolean(td.connected);
       const tunnelConfigured = Boolean(td.configured);
+      const canResumeSaved = Boolean(td.can_restart_saved_tunnel);
       const tunnelId = String(td.tunnel_id || '').trim();
       const handshakeOk = Boolean(cg.handshake_observed || cg.tools_list_observed || cg.verified_read_tool_call);
       const toolVerified = Boolean(cg.verified_read_tool_call);
       const isConnecting = uiState === 'connecting';
-      const showForm = !tunnelConnected || forceStep2Form || isConnecting || uiState === 'connection_failed';
+
+      if (tunnelConnected) {
+        autoStartSavedTunnelAttempted = false;
+        resumeErrorDetail = '';
+      }
+
+      const showResume = Boolean(
+        tunnelConfigured &&
+        !tunnelConnected &&
+        canResumeSaved &&
+        !forceStep2Form &&
+        !isConnecting &&
+        uiState !== 'connection_failed'
+      );
+      const showForm = (!tunnelConnected && !showResume) || forceStep2Form || isConnecting || uiState === 'connection_failed';
+      const showVerify = Boolean(tunnelConnected && !showForm);
 
       let stage = 'tunnel_not_running';
       if (uiState === 'connection_failed') stage = 'connection_failed';
-      else if (!tunnelConnected || forceStep2Form || isConnecting) stage = 'tunnel_not_running';
+      else if (showResume) stage = 'saved_tunnel_paused';
+      else if (showForm) stage = 'tunnel_not_running';
       else if (toolVerified) stage = 'connected';
       else if (handshakeOk) stage = 'awaiting_tool_call';
       else stage = 'awaiting_plugin';
@@ -2983,18 +3087,33 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         tidInput.value = tunnelId;
       }
 
+      showEl('s2-resume-pane', showResume);
       showEl('s2-form-pane', showForm);
-      showEl('s2-verify-pane', !showForm);
-      setText('s2-subtitle', showForm ? T('s2Subtitle') : T('s2SubtitleReady'));
+      showEl('s2-verify-pane', showVerify);
+      setText('s2-subtitle', showVerify ? T('s2SubtitleReady') : T('s2Subtitle'));
 
-      if (showForm) {
+      if (showResume) {
+        showEl('s2r-tid-bar', Boolean(tunnelId));
+        setText('s2r-tunnel-id-val', tunnelId || '—');
+        showEl('s2r-error-alert', Boolean(resumeErrorDetail));
+        setText('s2r-error-text', resumeErrorDetail);
+        const resumeBtn = document.getElementById('btn-start-saved-tunnel');
+        if (resumeBtn) {
+          resumeBtn.disabled = resumingSavedTunnel;
+          resumeBtn.textContent = resumingSavedTunnel ? T('s2rBtnStarting') : T('s2rBtnStart');
+        }
+        if (!autoStartSavedTunnelAttempted && !resumingSavedTunnel) {
+          autoStartSavedTunnelAttempted = true;
+          setTimeout(() => runStartSavedTunnel(true), 0);
+        }
+      } else if (showForm) {
         showEl('s2-connecting-banner', isConnecting);
         showEl('s2-stopped-alert', !isConnecting && uiState !== 'connection_failed' && tunnelConfigured && !tunnelConnected && !forceStep2Form);
         showEl('s2-error-alert', uiState === 'connection_failed');
         showEl('s2-error-details', uiState === 'connection_failed' && Boolean(connectErrorDetail));
         setText('s2-error-detail-text', connectErrorDetail);
         setText('s2-error-hint', T('s2ErrorHint'));
-        showEl('btn-cancel-change-tunnel', tunnelConnected && !isConnecting);
+        showEl('btn-cancel-change-tunnel', (tunnelConnected || canResumeSaved) && !isConnecting);
 
         const submitBtn = document.getElementById('btn-submit-connect');
         submitBtn.disabled = isConnecting;
@@ -3211,16 +3330,19 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         pollTimer = null;
       }
       if (!st) return;
+      const localOk = Boolean(st.status_table && st.status_table.local_service === 'Ready');
       const tunnelConnected = Boolean(st.tunnel_details && st.tunnel_details.connected);
       const cgVerified = Boolean(st.chatgpt_connection && st.chatgpt_connection.verified_read_tool_call);
       const ownerVerified = Boolean(st.owner_identity && st.owner_identity.verified);
       const supportsId = Boolean(st.chatgpt_connection && st.chatgpt_connection.supports_verifiable_owner_identity);
 
-      if (activeStep === 2 && tunnelConnected && !cgVerified && !forceStep2Form) {
+      if (activeStep === 1 && !localOk) {
+        if (!document.hidden) pollTimer = setTimeout(() => refreshSetupState({ silent: true }), 3000);
+      } else if (activeStep === 2 && tunnelConnected && !cgVerified && !forceStep2Form) {
         if (!document.hidden) pollTimer = setTimeout(() => refreshSetupState({ silent: true }), 2500);
       } else if (activeStep === 3 && cgVerified && !ownerVerified && supportsId) {
         if (!document.hidden) pollTimer = setTimeout(() => refreshSetupState({ silent: true }), 2500);
-      } else if (uiOverrideState === 'reconnecting') {
+      } else if (uiOverrideState === 'reconnecting' && reconnectFailures > 0) {
         pollTimer = setTimeout(() => refreshSetupState({ silent: true }), 2500);
       }
     }
@@ -3254,6 +3376,12 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       }
       const cgVerifiedNow = Boolean(st && st.chatgpt_connection && st.chatgpt_connection.verified_read_tool_call);
       if (manualStepView === 2 && cgVerifiedNow && !forceStep2Form) {
+        manualStepView = null;
+        activeStep = backendStep;
+      }
+      const ownerVerifiedNow = Boolean(st && st.owner_identity && st.owner_identity.verified);
+      const effReadyNow = Boolean(st && st.effective_permissions && st.effective_permissions.owner_control_ready);
+      if (manualStepView === 3 && (ownerVerifiedNow || effReadyNow)) {
         manualStepView = null;
         activeStep = backendStep;
       }
@@ -3409,6 +3537,33 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         if (isReconfigure) {
           document.getElementById('btn-submit-reconfig').disabled = false;
         }
+      }
+    }
+
+    async function runStartSavedTunnel(isAuto = false) {
+      if (resumingSavedTunnel) return;
+      resumingSavedTunnel = true;
+      resumeErrorDetail = '';
+      setTopProgress(true);
+      const btn = document.getElementById('btn-start-saved-tunnel');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = T('s2rBtnStarting');
+      }
+      try {
+        const res = await apiCall('/setup/api/actions/start-saved-tunnel', 'POST', {});
+        resumingSavedTunnel = false;
+        uiOverrideState = null;
+        forceStep2Form = false;
+        resumeErrorDetail = '';
+        if (res.state_snapshot) renderState(res.state_snapshot);
+        else await refreshSetupState();
+      } catch (e) {
+        resumingSavedTunnel = false;
+        resumeErrorDetail = e.message || (isAuto ? T('s2rErrTitle') : '');
+        if (latestState) renderState(latestState);
+      } finally {
+        setTopProgress(false);
       }
     }
 
@@ -3665,6 +3820,17 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         uiOverrideState = null;
         renderState(latestState);
       });
+      document.getElementById('btn-resume-change-tunnel').addEventListener('click', () => {
+        forceStep2Form = true;
+        resumeErrorDetail = '';
+        uiOverrideState = null;
+        renderState(latestState);
+      });
+      document.getElementById('btn-copy-resume-tunnel-id').addEventListener('click', (ev) => {
+        const tid = (document.getElementById('s2r-tunnel-id-val').textContent || '').trim();
+        if (tid && tid !== '—') copyTextToClipboard(tid, ev.currentTarget);
+      });
+      document.getElementById('btn-start-saved-tunnel').addEventListener('click', () => runStartSavedTunnel(false));
       document.getElementById('btn-cancel-change-tunnel').addEventListener('click', () => {
         document.getElementById('input-runtime-key').value = '';
         forceStep2Form = false;
@@ -4577,6 +4743,96 @@ def register_setup_center_routes(
     @app.post("/setup/api/actions/reconfigure-tunnel")
     async def setup_action_reconfigure_tunnel(request: Request) -> Response:
         return await _handle_tunnel_connect_or_reconfig(request, is_reconfigure=True)
+
+    @app.post("/setup/api/actions/start-saved-tunnel")
+    async def setup_action_start_saved_tunnel(request: Request) -> Response:
+        _, err_resp = authenticate_request(request, require_csrf=True)
+        if err_resp is not None:
+            return err_resp
+
+        def _default_restart_saved_tunnel() -> dict[str, Any]:
+            if not _saved_tunnel_files_present(PROJECT_ROOT):
+                raise ValueError("saved_tunnel_missing: Required saved tunnel configuration or encrypted secret files are missing.")
+            if sys.platform == "win32":
+                task_name = f"WinOwnerTunnel-{int(adapter_port)}"
+                ps_script = (
+                    "$ErrorActionPreference='Stop'; "
+                    f"$tn='{task_name}'; "
+                    "$existing=Get-ScheduledTask -TaskName $tn -ErrorAction SilentlyContinue; "
+                    "if(-not $existing){ throw 'saved_tunnel_task_missing: Tunnel background task is not registered.' }; "
+                    "$s=New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Seconds 0) "
+                    "-RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew "
+                    "-AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable; "
+                    "Set-ScheduledTask -TaskName $tn -Settings $s | Out-Null; "
+                    "Start-ScheduledTask -TaskName $tn"
+                )
+                proc = subprocess.run(
+                    ["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps_script],
+                    capture_output=True,
+                    text=True,
+                    timeout=15,
+                    check=False,
+                )
+                if proc.returncode != 0:
+                    err_txt = (proc.stderr or proc.stdout or f"exit={proc.returncode}").strip()
+                    raise RuntimeError(redact_secrets(err_txt))
+            deadline = time.monotonic() + 15.0
+            probe_res = _default_tunnel_probe(PROJECT_ROOT, port=adapter_port)
+            while time.monotonic() < deadline and not probe_res.get("connected"):
+                time.sleep(0.5)
+                probe_res = _default_tunnel_probe(PROJECT_ROOT, port=adapter_port)
+            if not probe_res.get("connected"):
+                raise RuntimeError(f"tunnel_restart_failed: {probe_res.get('status_code', 'TUNNEL_NOT_READY')}")
+            return {
+                "action": "start_saved_tunnel",
+                "connected": True,
+                "readyz_ok": True,
+                "status": str(probe_res.get("status_code") or "TUNNEL_READY"),
+                "tunnel_id": str(probe_res.get("tunnel_id") or ""),
+                "message_en": "Saved tunnel restarted automatically without re-entering your API Key.",
+                "message_vi": "Đã khởi động lại đường truyền đã lưu mà không cần nhập lại API Key.",
+            }
+
+        if "start_saved_tunnel" in hooks:
+            try:
+                hook_res = await asyncio.to_thread(hooks["start_saved_tunnel"], {"port": adapter_port})
+            except Exception as exc:
+                return JSONResponse(
+                    status_code=400,
+                    content={"ok": False, "error": "tunnel_restart_failed", "error_description": redact_secrets(str(exc))},
+                )
+            with state_lock:
+                runtime_overrides["tunnel_info"] = None
+                runtime_overrides["using_fallback_tunnel_override"] = False
+        else:
+            try:
+                hook_res = await asyncio.to_thread(_default_restart_saved_tunnel)
+            except ValueError as exc:
+                return JSONResponse(
+                    status_code=400,
+                    content={"ok": False, "error": "saved_tunnel_missing", "error_description": redact_secrets(str(exc))},
+                )
+            except Exception as exc:
+                return JSONResponse(
+                    status_code=400,
+                    content={"ok": False, "error": "tunnel_restart_failed", "error_description": redact_secrets(str(exc))},
+                )
+            with state_lock:
+                runtime_overrides["tunnel_info"] = None
+                runtime_overrides["using_fallback_tunnel_override"] = False
+
+        safe_summary = redact_secrets({k: v for k, v in dict(hook_res).items() if k != "runtime_api_key"})
+        gw.policy.audit.log_event(
+            tool_name="setup_center_start_saved_tunnel",
+            tier="SECURITY",
+            decision="ALLOW",
+            reason=f"Restarted saved private tunnel on port {adapter_port} from Setup Center",
+            result_summary=safe_summary,
+        )
+        return JSONResponse(
+            status_code=200,
+            content={"ok": True, "summary": safe_summary, "state_snapshot": _current_snapshot(force_live=True)},
+        )
 
     # ------------------------------------------------------------------
     # Action 3: Verify Connection (Never Fakes CHATGPT_CONNECTED!)
