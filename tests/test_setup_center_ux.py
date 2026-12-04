@@ -1796,119 +1796,176 @@ def test_final_ux_refinement_upgrade_accordions_session_logs_and_release_identit
         shutil.rmtree(env["td"], ignore_errors=True)
 
 
-def test_shared_tunnel_owner_endpoint_removed_and_auth_none_strictly_readonly():
-    """Verify Gate 1: shared-tunnel local owner endpoint removed, auth_none stays READ-only even when OAuth Client A is Owner, and OAuth Client B is isolated."""
-    env = _build_dual_surface_env(profile="owner_full_control")
+def test_private_tunnel_single_owner_approval_and_shared_bearer_readonly():
+    """Verify Final Product Decision: host-confirmed Single-Owner Private Tunnel issues a bounded session token for Owner/Scoped control, while gateway_caller.token and unapproved OAuth clients remain strictly READ-only."""
+    env = _build_dual_surface_env(profile="read_only")
     try:
-        c_client = env["console_client"]
-        a_client: TestClient = env["adapter_client"]
+        tid = "tunnel_6b090f51a7a08191b0fa6f3df8deff57"
         ws = Path(env["ws"])
-        csrf = _login_setup_center(c_client)
+        captured: dict[str, Any] = {"tokens": [], "restored": 0}
+        probe_state = {
+            "connected": True,
+            "configured": True,
+            "readyz_ok": True,
+            "status_code": "TUNNEL_READY",
+            "tunnel_id": tid,
+            "auth_mode": "auth_none",
+            "saved_credentials_present": True,
+        }
 
-        # 1. grant-local-tunnel-owner endpoint is completely removed (404)
-        gone = c_client.post(
-            "/setup/api/actions/grant-local-tunnel-owner",
+        def _fake_apply(payload: dict[str, Any]) -> dict[str, Any]:
+            captured["tokens"].append(str(payload.get("bearer_token") or ""))
+            return {"action": "apply_private_tunnel_session_token", "tunnel_id": payload["tunnel_id"], "status": "TUNNEL_READY"}
+
+        def _fake_restore(_payload: dict[str, Any]) -> dict[str, Any]:
+            captured["restored"] += 1
+            return {"action": "restore_tunnel_readonly_token", "status": "TUNNEL_READONLY_RESTORED"}
+
+        app = create_web_console_app(
+            gateway=env["gw"],
+            owner_password=TEST_CONSOLE_SECRET,
+            oauth_persistence=env["adapter_client"].app.state.oauth_persistence,
+            oauth_signing_key=TEST_OAUTH_SIGNING_KEY,
+            owner_admin_token=TEST_OWNER_ADMIN_TOKEN,
+            db_path=env["paths"].oauth_db_path,
+            setup_action_hooks={
+                "tunnel_probe": lambda: dict(probe_state),
+                "apply_private_tunnel_session_token": _fake_apply,
+                "restore_tunnel_readonly_token": _fake_restore,
+            },
+        )
+        c_client = TestClient(app)
+        a_client: TestClient = env["adapter_client"]
+
+        # 1. Auth, CSRF, single_owner_confirmed, level & TTL validation
+        assert c_client.post(
+            "/setup/api/actions/approve-private-tunnel-owner",
+            json={"permission_level": "OWNER", "single_owner_confirmed": True},
+        ).status_code == 401
+        csrf = _login_setup_center(c_client)
+        assert c_client.post(
+            "/setup/api/actions/approve-private-tunnel-owner",
+            json={"permission_level": "OWNER", "single_owner_confirmed": True},
+        ).status_code == 403
+        assert c_client.post(
+            "/setup/api/actions/approve-private-tunnel-owner",
             headers={"X-CSRF-Token": csrf},
             json={"permission_level": "OWNER"},
-        )
-        assert gone.status_code == 404, gone.text
-
-        # 2. Register independent OAuth Client A & Client B
-        cid_a, tok_a = _register_oauth_client_and_token(a_client, "OAuth Client A")
-        cid_b, tok_b = _register_oauth_client_and_token(a_client, "OAuth Client B")
-
-        # Approve Client A via real pairing challenge
-        pair_a = a_client.post(
-            "/oauth/pairing/request",
-            headers={"Authorization": f"Bearer {tok_a}"},
-            json={
-                "requested_permission_level": "OWNER",
-                "requested_workspaces": [str(ws)],
-                "requested_ttl_seconds": 3600,
-                "allow_destructive": False,
-            },
-        )
-        assert pair_a.status_code == 201, pair_a.text
-        ch_a = pair_a.json()["challenge_id"]
-        app_a = c_client.post(
-            f"/setup/api/pairing/challenges/{ch_a}/approve",
+        ).status_code == 400
+        assert c_client.post(
+            "/setup/api/actions/approve-private-tunnel-owner",
             headers={"X-CSRF-Token": csrf},
+            json={"permission_level": "INVALID", "single_owner_confirmed": True},
+        ).status_code == 400
+
+        # Blocked when Emergency Stop is active (409)
+        env["gw"].engage_emergency_stop(reason="test_block_approve")
+        es_res = c_client.post(
+            "/setup/api/actions/approve-private-tunnel-owner",
+            headers={"X-CSRF-Token": csrf},
+            json={"permission_level": "OWNER", "single_owner_confirmed": True},
+        )
+        assert es_res.status_code == 409, es_res.text
+        env["gw"].reset_emergency_stop()
+
+        # 2. Approve Private Single-Owner Tunnel -> mints signed session token, sets honest state, never leaks secret
+        res = c_client.post(
+            "/setup/api/actions/approve-private-tunnel-owner",
+            headers={"X-CSRF-Token": csrf},
+            json={"permission_level": "OWNER", "single_owner_confirmed": True, "ttl_seconds": 28800},
+        )
+        assert res.status_code == 200, res.text
+        data = res.json()
+        assert "mcp_oat_" not in json.dumps(data)
+        assert len(captured["tokens"]) == 1
+        minted = captured["tokens"][0]
+        assert minted.startswith("mcp_oat_")
+
+        snap = data["state_snapshot"]
+        assert snap["state"] == "OWNER_CONTROL_READY"
+        assert snap["effective_permissions"]["level"] == "OWNER"
+        assert snap["chatgpt_connection"]["last_auth_mode"] == "private_tunnel_session"
+
+        # 3. Minted private session token executes agent_write_file AND agent_powershell_execute
+        hdr_priv = _mcp_init_and_headers(a_client, minted)
+        w_res = a_client.post(
+            "/mcp",
+            headers=hdr_priv,
             json={
-                "approved_permission_level": "OWNER",
-                "approved_workspaces": [str(ws)],
-                "approved_ttl_seconds": 1800,
-                "allow_destructive": False,
+                "jsonrpc": "2.0",
+                "id": 9,
+                "method": "tools/call",
+                "params": {
+                    "name": "agent_write_file",
+                    "arguments": {
+                        "workspace_root": str(ws),
+                        "path": "private_owner_ok.txt",
+                        "content": "owner approved ok",
+                        "expected_sha256": "missing",
+                    },
+                },
             },
         )
-        assert app_a.status_code == 200, app_a.text
+        assert w_res.status_code == 200 and w_res.json()["result"]["isError"] is False, w_res.text
+        assert (ws / "private_owner_ok.txt").read_text(encoding="utf-8") == "owner approved ok"
 
-        # Client A succeeds on agent_write_file
-        hdr_a = _mcp_init_and_headers(a_client, tok_a)
-        w_a = a_client.post(
+        ps_res = a_client.post(
             "/mcp",
-            headers=hdr_a,
+            headers=hdr_priv,
             json={
                 "jsonrpc": "2.0",
                 "id": 10,
                 "method": "tools/call",
-                "params": {
-                    "name": "agent_write_file",
-                    "arguments": {
-                        "workspace_root": str(ws),
-                        "path": "client_a_owner.txt",
-                        "content": "client A ok",
-                        "expected_sha256": "missing",
-                    },
-                },
+                "params": {"name": "agent_powershell_execute", "arguments": {"command": "Write-Output 'PRIV_OK'", "cwd": str(ws)}},
             },
         )
-        assert w_a.status_code == 200 and w_a.json()["result"]["isError"] is False, w_a.text
+        assert ps_res.status_code == 200 and ps_res.json()["result"]["isError"] is False, ps_res.text
 
-        # 3. Shared tunnel static bearer (Auth None) MUST remain strictly READ-only even under owner_full_control
+        # 4. Shared static bearer (gateway_caller.token) AND unapproved OAuth Client B remain strictly READ-only!
         hdr_static = _mcp_init_and_headers(a_client, TEST_TUNNEL_BEARER)
-        w_static = a_client.post(
-            "/mcp",
-            headers=hdr_static,
-            json={
-                "jsonrpc": "2.0",
-                "id": 11,
-                "method": "tools/call",
-                "params": {
-                    "name": "agent_write_file",
-                    "arguments": {
-                        "workspace_root": str(ws),
-                        "path": "static_escalation.txt",
-                        "content": "should fail",
-                        "expected_sha256": "missing",
+        for bad_hdr, path_name in ((hdr_static, "static_blocked.txt"),):
+            w_bad = a_client.post(
+                "/mcp",
+                headers=bad_hdr,
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 11,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "agent_write_file",
+                        "arguments": {
+                            "workspace_root": str(ws),
+                            "path": path_name,
+                            "content": "blocked",
+                            "expected_sha256": "missing",
+                        },
                     },
                 },
-            },
-        )
-        assert w_static.status_code == 200 and w_static.json()["result"]["isError"] is True, w_static.text
-        assert not (ws / "static_escalation.txt").exists()
+            )
+            assert w_bad.status_code == 200 and w_bad.json()["result"]["isError"] is True, w_bad.text
+            assert not (ws / path_name).exists()
 
-        # 4. Independent OAuth Client B (without grant) MUST also be denied mutating tools (multi-client isolation)
+        _, tok_b = _register_oauth_client_and_token(a_client, "Unapproved Client B")
         hdr_b = _mcp_init_and_headers(a_client, tok_b)
-        w_b = a_client.post(
+        ps_b = a_client.post(
             "/mcp",
             headers=hdr_b,
             json={
                 "jsonrpc": "2.0",
                 "id": 12,
                 "method": "tools/call",
-                "params": {
-                    "name": "agent_write_file",
-                    "arguments": {
-                        "workspace_root": str(ws),
-                        "path": "client_b_escalation.txt",
-                        "content": "should fail",
-                        "expected_sha256": "missing",
-                    },
-                },
+                "params": {"name": "agent_powershell_execute", "arguments": {"command": "Write-Output 'NO'", "cwd": str(ws)}},
             },
         )
-        assert w_b.status_code == 200 and w_b.json()["result"]["isError"] is True, w_b.text
-        assert not (ws / "client_b_escalation.txt").exists()
+        assert ps_b.status_code == 200 and ps_b.json()["result"]["isError"] is True, ps_b.text
+
+        # 5. Live Revoke restores read-only header, drops to READ, and rejects replay of the minted session token!
+        rev = c_client.post("/setup/api/actions/revoke-access", headers={"X-CSRF-Token": csrf}, json={"revoke_all": True})
+        assert rev.status_code == 200, rev.text
+        assert captured["restored"] == 1
+        assert rev.json()["state_snapshot"]["effective_permissions"]["level"] == "READ"
+        denied = a_client.post("/mcp", headers=hdr_priv, json={"jsonrpc": "2.0", "id": 13, "method": "tools/list", "params": {}})
+        assert denied.status_code in (401, 403), denied.text
     finally:
         shutil.rmtree(env["td"], ignore_errors=True)
 
@@ -2028,8 +2085,8 @@ def test_partial_revoke_blocks_token_replay_and_restart_fail_closed():
         shutil.rmtree(env["td"], ignore_errors=True)
 
 
-def test_step3_visual_guide_inline_oauth_not_hidden():
-    """Verify Gate 2: Step 3 inline OAuth guide uses guide-04-{vi,en}.png, is not hidden, and removes legacy Non-Auth Owner controls."""
+def test_step3_visual_guide_inline_private_tunnel_not_hidden():
+    """Verify Gate 2: Step 3 inline guide uses guide-04-{vi,en}.png, is not hidden, and wires Single-Owner Private Tunnel approval."""
     env = _build_dual_surface_env(profile="read_only")
     try:
         c_client = env["console_client"]
@@ -2039,9 +2096,8 @@ def test_step3_visual_guide_inline_oauth_not_hidden():
         assert '<div class="inline-guide" id="s3-visual-guide"' in html
         assert "/setup/assets/guide-04-vi.png" in html
         assert "/setup/assets/guide-04-en.png" in html
-        assert "grant-local-tunnel-owner" not in html
-        assert "btn-s3-oauth-advanced" not in html
-        assert "s3-perm-owner" not in html
+        assert "/setup/api/actions/approve-private-tunnel-owner" in html
+        assert 'id="btn-s3-scoped"' in html
         assert "Authorization used: None" not in html
 
         node_bin = shutil.which("node")

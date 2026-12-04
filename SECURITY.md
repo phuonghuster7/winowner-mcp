@@ -13,6 +13,7 @@ Do not disclose attack details, credentials or identifiable logs in public GitHu
 - Bind MCP/backend/console ports to **127.0.0.1** and expose them only through explicitly configured authenticated channels.
 - Verify OAuth owner identity and operation-level scopes; a client name alone is not authorization.
 - Default to read_only and use bounded capability grants, durable revocation and least privilege.
+- Single-Owner Private Tunnel mode keeps the static `gateway_caller.token` strictly `READ`-only; host-confirmed `Scoped`/`Owner` access mints a separate bounded-TTL (8h default, auto-renewing 900s capability grants), ACL-protected, revocable signed session token strictly for personal single-owner tunnels (never for multi-user or shared workspaces — use OAuth 2.1 for multi-client isolation).
 - **OWNER_GLOBAL_FILESYSTEM** is highly privileged, opt-in, owner-only, logged and revocable; it does not grant administrator rights or bypass NTFS/UAC.
 - Keep source-control histories and release artifacts free of credentials, signed grants, machine-local tunnel config, personal paths and runtime state.
 - Treat tool execution and third-party code as workstation code execution, not isolated execution.

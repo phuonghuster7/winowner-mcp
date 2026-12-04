@@ -29,8 +29,8 @@ GUIDE_PNG_SHA256 = {
     "guide-02-vi.png": "0f1d43569ca72289b9475cc8e8051970f3cab0cf30a0831b0a5f699b488d8d92",
     "guide-03-en.png": "0a47d8dbd492993dfc10df45e143eb2d9201c509baf60c50e049c5b1a1a1a573",
     "guide-03-vi.png": "3adc5135cee96c6a5156913f4a4cc4e32dfdce39093028b908cc89d9a38c63be",
-    "guide-04-en.png": "9906abee3c6a1ce244d0bd63c69468cac14eca12372d9491415e79de9b1dacc7",
-    "guide-04-vi.png": "2fd7a41ad5ab26425bc10848c77728139f9c8be646ed10b6cfa373aa0d8ba6c2",
+    "guide-04-en.png": "c57d91fd3ad94a9d5ea8349c3c4d938c38f099d78b6d5cf4a053b8b78e795477",
+    "guide-04-vi.png": "d9a355e8ff54ecd3d149f332386d6760792f6019c0f33b81b60e9e21c5447873",
 }
 
 

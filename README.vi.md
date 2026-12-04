@@ -107,20 +107,21 @@ Tiếp theo, chạy `Connect-ChatGPT.cmd` trong `%LOCALAPPDATA%\WinOwnerMCP\v1.2
 1. **Mở hộp thoại thêm MCP:** vào mục Plugins trên ChatGPT, bấm **Add > Add custom MCP server**.
 2. **Nhập tên plugin:** điền `winowner-mcp` và mô tả ngắn nếu cần (ví dụ `remote desktop`).
 3. **Chọn Tunnel và dán ID:** chuyển **Connection** sang **Tunnel** rồi dán `Tunnel ID` đã tạo ở Bước 2.
-4. **Chọn Authentication và tạo plugin:** chỉ chọn `No authentication` cho nhu cầu **chỉ đọc (`Read`)** khi WinOwner đã bảo vệ tầng tunnel riêng và backend cục bộ. **Giới hạn nền tảng:** `Authentication: None` qua tunnel dùng chung không gửi danh tính từng client có thể xác minh xuống máy Windows, nên luôn bị giới hạn nghiêm ngặt ở mức `read_only` (`Read`) và không thể nâng lên quyền chủ máy. Để sử dụng quyền `Scoped` hoặc `Owner`, hãy kết nối qua OAuth 2.1 và phê duyệt yêu cầu ghép nối một lần trên máy. Đọc cảnh báo rủi ro, đánh dấu xác nhận và bấm **Create as a plugin**. Giữ quyền ban đầu ở mức `read_only`.
+4. **Chọn Authentication và tạo plugin:** chọn **No authentication** cho **tunnel riêng cá nhân 1 chủ máy**. Kết nối luôn khởi đầu ở chế độ an toàn **`read_only` (`Read`)** (`gateway_caller.token` chỉ có quyền đọc). Để mở khóa quyền `Scoped` hoặc `Owner`, chỉ cần xác nhận một lần ngay trong **WinOwner Setup Center (Bước 3)** để cấp phiên token ký riêng hết hạn sau 8 giờ và thu hồi được bất cứ lúc nào (vẫn hỗ trợ OAuth 2.1 khi dùng nhiều client). Đọc cảnh báo rủi ro, đánh dấu xác nhận và bấm **Create as a plugin**.
 
 #### Bước 4 · Quyền Plugin (tùy chọn)
 
 [Tài liệu quản lý quyền ứng dụng trong ChatGPT](https://help.openai.com/en/articles/20001495-managing-app-permissions-in-chatgpt)
 
-![Bước 4 — Chọn Authentication là OAuth khi tạo hoặc gắn lại plugin để dùng quyền Scoped hoặc Owner có xác minh](docs/assets/guide-04-vi.png)
+![Bước 4 — Quyền plugin (tùy chọn): chỉnh thông báo xác nhận của ChatGPT và lưu ý rủi ro khi chọn Allow all tools](docs/assets/guide-04-vi.png)
 
-Bước này là **tùy chọn nếu chỉ dùng chế độ Chỉ đọc, và bắt buộc khi nâng lên `Scoped` / `Owner`**.
+Bước này là **tùy chọn và không bắt buộc để kết nối**.
 
-1. **Chọn OAuth để mở khóa quyền ghi/điều khiển:** khi gắn hoặc tạo lại plugin cho quyền `Scoped` hoặc `Owner`, chọn **Authentication** là **OAuth** (bước 4 trong ảnh), sau đó đăng nhập và bấm xác nhận một lần trên WinOwner Setup Center.
-2. **Tùy chọn thông báo trên ChatGPT:** trong `Plugin settings > winowner-mcp > Permissions`, bạn có thể chỉnh tần suất ChatGPT hỏi lại khi gọi công cụ (`Always ask`, `Allow read-only tools`, `Allow low-risk tools`, hoặc `Allow all tools`). Nên ưu tiên giữ xác nhận cho thao tác thay đổi dữ liệu.
+1. **Mở phần cài đặt plugin:** vào `Plugin settings > winowner-mcp`.
+2. **Mở Permissions:** chọn chế độ khi nào ChatGPT cần hỏi xác nhận trước khi gọi tool (`Always ask`, `Allow read-only tools`, `Allow low-risk tools`, hoặc `Allow all tools`).
+3. **Giảm hỏi lặp hoặc giữ xác nhận theo nhu cầu:** ảnh minh họa cách chọn `Allow all tools` để giảm hộp thoại hỏi xác nhận trên ChatGPT sau khi bạn đã cấp quyền ở WinOwner (lưu ý rủi ro `Elevated risk`).
 
-**Phê duyệt của ChatGPT và quyền của backend là hai lớp độc lập:** thiết lập trên ChatGPT chỉ kiểm soát việc hỏi xác nhận ở giao diện chat. Backend WinOwner và Windows tự kiểm tra độc lập danh tính, OAuth owner delegation, capability grant và chính sách workspace trên từng request. Chọn `Allow all tools` không thể vượt qua kiểm tra phía backend.
+**Phê duyệt của ChatGPT và quyền của backend là hai lớp độc lập:** thiết lập trên ChatGPT chỉ kiểm soát hộp thoại hỏi trên giao diện chat. Backend WinOwner và Windows tự kiểm tra độc lập token phiên đã được chủ máy phê duyệt (hoặc OAuth grant), TTL, danh sách thu hồi, Dừng khẩn cấp và chính sách workspace trên từng request. Chọn `Allow all tools` không thể vượt qua kiểm tra phía backend.
 
 ### Kiểm tra kết nối
 

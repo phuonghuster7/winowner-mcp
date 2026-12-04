@@ -107,20 +107,21 @@ Next, run `Connect-ChatGPT.cmd` in `%LOCALAPPDATA%\WinOwnerMCP\v1.2.0` and enter
 1. **Open the custom connector dialog:** click **Add > Add custom MCP server** on the ChatGPT Plugins page.
 2. **Enter plugin details:** enter `winowner-mcp` and an optional short description (e.g., `remote desktop`).
 3. **Select Tunnel & paste the ID:** switch **Connection** to **Tunnel** and paste your `Tunnel ID` from Step 2.
-4. **Authentication & confirmation:** select `No authentication` only for **read-only (`Read`)** usage when WinOwner enforces authentication at its private tunnel and local backend. **Platform boundary:** `Authentication: None` over a shared tunnel does not supply a verifiable per-client identity to the host, so it is strictly capped at `read_only` (`Read`) and never grants owner access. For `Scoped` or `Owner` privileges, connect via OAuth 2.1 and approve the one-time pairing challenge locally. Read the trust warning, check **I understand and want to continue**, and click **Create as a plugin**. Keep initial access `read_only`.
+4. **Authentication & confirmation:** keep **Authentication** on **No authentication** for your **personal single-owner private tunnel**. Connections start in safe **`read_only` (`Read`)** mode (`gateway_caller.token` stays read-only). To unlock `Scoped` or `Owner` capabilities, confirm access once locally in **WinOwner Setup Center (Step 3)** — issuing a dedicated, revocable 8-hour signed session token separate from `gateway_caller.token` (OAuth 2.1 with host pairing remains supported for multi-client setups). Read the trust warning, check **I understand and want to continue**, and click **Create as a plugin**.
 
 #### Step 4 · Plugin Permissions (optional)
 
 [Managing app permissions in ChatGPT](https://help.openai.com/en/articles/20001495-managing-app-permissions-in-chatgpt)
 
-![Step 4 — Add or recreate the custom MCP server with Authentication set to OAuth when enabling verified Scoped or Owner approval](docs/assets/guide-04-en.png)
+![Step 4 — Plugin permissions (optional): configure ChatGPT confirmation prompts vs elevated risk of Allow all tools](docs/assets/guide-04-en.png)
 
-This step is **optional for read-only connections and required only for `Scoped` / `Owner` access**.
+This step is **optional and not required to connect**.
 
-1. **Select OAuth for elevated access:** when creating or re-adding the custom MCP server for `Scoped` or `Owner` permissions, set **Authentication** to **OAuth** (step 4 in the screenshot) and complete the ChatGPT sign-in + one-time local host approval challenge.
-2. **Optional ChatGPT prompt settings:** inside `Plugin settings > winowner-mcp > Permissions`, you can adjust when ChatGPT prompts for confirmation (`Always ask`, `Allow read-only tools`, `Allow low-risk tools`, or `Allow all tools`). Prefer keeping confirmations enabled for state-changing actions.
+1. **Open the plugin settings:** go to `Plugin settings > winowner-mcp`.
+2. **Open Permissions:** choose when ChatGPT prompts for confirmation (`Always ask`, `Allow read-only tools`, `Allow low-risk tools`, or `Allow all tools`).
+3. **Prefer confirmations or keep them enabled for sensitive tools:** you may choose `Allow all tools` as shown to reduce repeated ChatGPT popups once WinOwner authorization is active, noting the **elevated risk** label.
 
-**ChatGPT approval vs. backend permissions:** ChatGPT approval settings only control UI confirmation prompts. The WinOwner backend and Windows OS independently check identity, OAuth owner delegation, capability grants, and workspace policy on every request. Selecting `Allow all tools` never bypasses backend checks.
+**ChatGPT approval vs. backend permissions:** ChatGPT approval settings only control UI confirmation prompts. The WinOwner backend and Windows OS independently check your host-approved signed session token (or OAuth grant), TTL, revocation list, Emergency Stop, and workspace policy on every request. Selecting `Allow all tools` never bypasses backend checks.
 
 ### Verify the connection
 

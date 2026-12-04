@@ -2,11 +2,10 @@
 
 ## Unreleased — v1.2.0 ChatGPT owner-first onboarding
 
-- Added a double-click **Install-WinOwner.cmd** launcher and **scripts/Setup-WinOwner.ps1**, defaulting to authenticated read_only (with explicit -OwnerFullControl opt-in) while preserving OAuth and owner delegation. A ZIP extraction now works without first installing Git.
-- Added Vietnamese [A–Z setup guide](docs/START_HERE.vi.md) documenting Platform tunnel roles, runtime key vs admin key, supported tunnel-client, OAuth and an actual ChatGPT tool call.
-- Updated both READMEs, install/pairing docs, release inventory, source guard and Windows CI checks.
-- Fixed Repair -DryRun on a fresh checkout to validate the example policy without writing a live policy or report; rollback without a valid baseline remains fail-closed.
-- Verified the local installer dry-run, selected regression tests and package inventory. Fresh-machine cloud OAuth/tunnel E2E and reboot recovery still require separate acceptance before stable production release.
+- Added a double-click **Install-WinOwner.cmd** launcher, 4-step **WinOwner Setup Center** (`Install -> Connect -> Authorize -> Done`), and **scripts/Setup-WinOwner.ps1**, defaulting to authenticated `read_only` while keeping `gateway_caller.token` strictly `READ`-only.
+- Added Single-Owner Private Tunnel confirmation in Step 3 (`POST /setup/api/actions/approve-private-tunnel-owner`), minting a separate bounded-TTL (8h) revocable signed session token protected by Windows ACLs with instant revocation, JTI replay rejection, and fail-closed `EMERGENCY_STOP` protection across restarts, alongside full OAuth 2.1 + pairing support.
+- Added 8 inline VI/EN visual onboarding guides (`docs/assets/guide-0{1..4}-{en,vi}.png`) with click-to-zoom lightbox and light/dark responsive `500px` UI.
+- Updated both READMEs, security policy, `START_HERE.vi.md`, release inventory, source guard and Windows CI checks.
 
 
 ## Unreleased — P0 Windows bootstrap and OAuth hardening

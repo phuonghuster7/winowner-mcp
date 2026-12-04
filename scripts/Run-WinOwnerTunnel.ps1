@@ -22,7 +22,12 @@ foreach($file in @($exe,$profile,$plane,$local)){
 }
 $env:CONTROL_PLANE_API_KEY=([IO.File]::ReadAllText($plane,[Text.Encoding]::UTF8)).Trim()
 $env:WINOWNER_INTERNAL_AUTH=([IO.File]::ReadAllText($local,[Text.Encoding]::UTF8)).Trim()
-if($env:WINOWNER_INTERNAL_AUTH -match 'mcp_o[ar]t_'){throw 'Refusing tunnel start: OAuth token must not be stored in tunnel_mcp_auth_header.key (fail-closed).'}
+$estopFile=Join-Path $root 'runtime\EMERGENCY_STOP'
+if((Test-Path -LiteralPath $estopFile) -and ($env:WINOWNER_INTERNAL_AUTH -match 'mcp_o[ar]t_')){
+    $gwFallbackKey=Join-Path $root 'runtime\secrets\gateway_caller.token'
+    if(-not(Test-Path -LiteralPath $gwFallbackKey -PathType Leaf)){throw 'EMERGENCY_STOP active and read-only gateway_caller.token missing.'}
+    $env:WINOWNER_INTERNAL_AUTH='Bearer '+([IO.File]::ReadAllText($gwFallbackKey,[Text.Encoding]::UTF8)).Trim()
+}
 $healthUrlFile=if($HealthUrlFile){[IO.Path]::GetFullPath($HealthUrlFile)}else{Join-Path $root 'runtime\tunnel\health-url.txt'}
 try {
     if($Doctor){& $exe doctor --profile-file $profile --explain}
