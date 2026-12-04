@@ -823,9 +823,9 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       100% { transform: translateX(350%); }
     }
 
-    /* Compact Minimal Header (52px) */
+    /* Compact Minimal Header (48px) */
     header[role="banner"] {
-      height: 52px;
+      height: 48px;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
       display: flex;
@@ -874,7 +874,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       background: var(--accent-halo);
       overflow: hidden;
       position: fixed;
-      top: 52px;
+      top: 48px;
       left: 0;
       z-index: 35;
     }
@@ -890,7 +890,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       width: 100%;
       max-width: 532px;
       margin: 0 auto;
-      padding: 14px 16px 10px;
+      padding: 10px 16px 8px;
       flex: 1;
       display: flex;
       flex-direction: column;
@@ -902,7 +902,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
-      margin-bottom: 14px;
+      margin-bottom: 10px;
       padding: 0 4px;
     }
     .step-item {
@@ -979,10 +979,10 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 24px 28px;
+      padding: 18px 22px;
       box-shadow: var(--shadow-card);
     }
-    .card-header { margin-bottom: 16px; }
+    .card-header { margin-bottom: 10px; }
     .card-header-row {
       display: flex;
       align-items: center;
@@ -997,17 +997,17 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       letter-spacing: -0.015em;
     }
     p.step-subtitle {
-      margin: 6px 0 0;
-      font-size: 14px;
+      margin: 4px 0 0;
+      font-size: 13.5px;
       color: var(--text-secondary);
-      line-height: 1.45;
+      line-height: 1.4;
     }
 
     /* Callouts (Flat, SVG Icons Only) */
     .callout {
       border-radius: 10px;
-      padding: 11px 14px;
-      margin-bottom: 16px;
+      padding: 9px 12px;
+      margin-bottom: 10px;
       border: 1px solid var(--border);
       display: flex;
       align-items: flex-start;
@@ -1085,18 +1085,23 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
     .check-badge.wait { background: var(--accent-soft); color: var(--accent-hover); border: 1px solid var(--accent-soft-border); }
 
     /* Form Controls */
-    .field-group { margin-bottom: 14px; }
+    .cred-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .field-group { margin-bottom: 10px; }
     label.field-label, span.field-label {
       display: block;
       font-size: 13px;
       font-weight: 600;
       color: var(--text-primary);
-      margin-bottom: 6px;
+      margin-bottom: 5px;
     }
     .input-wrap { position: relative; display: flex; align-items: center; }
     input[type="text"], input[type="password"], select {
       width: 100%;
-      height: 40px;
+      height: 38px;
       padding: 0 12px;
       border: 1px solid var(--border-input);
       border-radius: 8px;
@@ -1139,7 +1144,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
-      margin-bottom: 18px;
+      margin-bottom: 12px;
     }
     .mode-opt {
       display: flex;
@@ -1221,12 +1226,21 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       font-weight: 600;
     }
     .btn-link:hover:not(:disabled) { background: var(--accent-soft); }
-    .btn-sm { min-height: 32px; padding: 0 11px; font-size: 12.5px; }
-    .btn-full { width: 100%; min-height: 42px; }
+    .btn-sm { min-height: 30px; padding: 0 11px; font-size: 12.5px; }
+    .btn-full { width: 100%; min-height: 39px; }
 
     .secondary-link-row {
-      margin-top: 12px;
-      text-align: center;
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .secondary-link-row .btn-link {
+      font-size: 12.5px;
+      min-height: 26px;
+      padding: 2px 6px;
     }
 
     /* Pills & Clean Rows */
@@ -1255,7 +1269,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 14px;
+      margin-bottom: 8px;
       flex-wrap: wrap;
     }
     .copy-strip {
@@ -1263,11 +1277,11 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 9px 12px;
+      padding: 7px 11px;
       border: 1px solid var(--border);
       border-radius: 10px;
       background: var(--surface-subtle);
-      margin-bottom: 16px;
+      margin-bottom: 10px;
     }
     .copy-strip-meta {
       display: flex;
@@ -1291,21 +1305,21 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       white-space: nowrap;
     }
     .step2b-lead {
-      margin: 0 0 14px;
-      font-size: 14px;
+      margin: 0 0 10px;
+      font-size: 13.5px;
       color: var(--text-primary);
-      line-height: 1.5;
+      line-height: 1.42;
     }
     .prompt-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 10px 12px;
+      padding: 9px 12px;
       border: 1px solid var(--border);
       border-radius: 10px;
       background: var(--surface-subtle);
-      margin-bottom: 14px;
+      margin-bottom: 10px;
     }
     .prompt-text {
       font-size: 13px;
@@ -1314,8 +1328,8 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       min-width: 0;
     }
     .quiet-status-bar {
-      margin-top: 16px;
-      padding-top: 14px;
+      margin-top: 10px;
+      padding-top: 10px;
       border-top: 1px solid var(--border);
       display: flex;
       align-items: center;
@@ -1448,7 +1462,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       width: 100%;
       max-width: 500px;
       margin: 0 auto;
-      padding: 8px 16px 18px;
+      padding: 6px 16px 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -1480,11 +1494,135 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
     .lang-seg { opacity: 0.55; }
     .lang-seg.active { opacity: 1; color: var(--text-primary); }
 
-    /* Illustrated Step-by-Step Guide Modal */
+    /* Inline Contextual Visual Guide (Flat, 100% width, Click-to-Zoom) */
+    .inline-guide { margin: 0 0 9px; }
+    .inline-guide-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      font-size: 12px;
+      flex-wrap: wrap;
+    }
+    .inline-guide-label {
+      font-weight: 600;
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+    .guide-step-tabs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .guide-step-tab {
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text-secondary);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: var(--font);
+      line-height: 1.3;
+    }
+    .guide-step-tab:hover { color: var(--text-primary); border-color: var(--border-input-hover); }
+    .guide-step-tab.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .inline-guide-link {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--accent);
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .inline-guide-link:hover { text-decoration: underline; }
+    .inline-guide-figure {
+      display: block;
+      width: 100%;
+      padding: 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #12101c;
+      cursor: zoom-in;
+      position: relative;
+      text-align: left;
+      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .inline-guide-figure:hover, .inline-guide-figure:focus-visible {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-halo);
+      outline: none;
+    }
+    .inline-guide-figure img {
+      display: block;
+      width: 100%;
+      object-fit: contain;
+      background: #12101c;
+    }
+    #s2a-guide-img { height: 182px; }
+    #s2b-guide-img { height: 186px; }
+    #s3-guide-img { height: 180px; }
+    #step-view-3 .card-header { margin-bottom: 8px; }
+    #step-view-3 .copy-strip { padding: 6px 10px; margin-bottom: 8px; }
+    #step-view-3 .callout { padding: 7px 11px; margin-bottom: 8px; font-size: 13px; }
+    #step-view-3 .callout-desc { font-size: 12.5px; line-height: 1.35; }
+    #step-view-3 .inline-guide { margin-bottom: 8px; }
+    #step-view-3 .inline-guide-bar { margin-bottom: 4px; }
+    #step-view-3 .btn-full { min-height: 36px; }
+    #step-view-3 .quiet-status-bar { margin-top: 6px; padding-top: 6px; }
+    #step-view-3 .secondary-link-row { margin-top: 4px; flex-wrap: nowrap; white-space: nowrap; }
+    .inline-guide-zoom {
+      position: absolute;
+      right: 8px;
+      bottom: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(15, 17, 26, 0.86);
+      color: #ffffff;
+      font-family: var(--font);
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      pointer-events: none;
+    }
+    .inline-guide-done-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--success-border);
+      background: var(--success-bg);
+      font-size: 12px;
+      color: var(--success-text);
+    }
+    .inline-guide-done-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+    }
+    .inline-guide.collapsed .inline-guide-bar,
+    .inline-guide.collapsed .inline-guide-figure { display: none; }
+    .inline-guide:not(.collapsed) .inline-guide-done-row { display: none; }
+
+    /* Illustrated Step-by-Step Guide Lightbox Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(17, 24, 39, 0.52);
+      background: rgba(17, 24, 39, 0.58);
       z-index: 80;
       display: flex;
       align-items: center;
@@ -1492,8 +1630,8 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       padding: 16px;
     }
     .modal-panel {
-      width: 640px;
-      max-width: 100%;
+      width: 880px;
+      max-width: 94vw;
       max-height: 92vh;
       background: var(--surface);
       border: 1px solid var(--border);
@@ -1504,7 +1642,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       overflow: hidden;
     }
     .modal-header {
-      padding: 16px 20px;
+      padding: 14px 20px;
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
@@ -1525,14 +1663,14 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       border-radius: 10px;
       overflow: hidden;
       border: 1px solid var(--border);
-      background: #14121d;
+      background: #12101c;
       margin-bottom: 12px;
     }
     .guide-img-wrap img {
       display: block;
       width: 100%;
       height: auto;
-      max-height: 360px;
+      max-height: 68vh;
       object-fit: contain;
     }
     .guide-caption {
@@ -1685,8 +1823,8 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
     .login-box h2 { margin: 0 0 8px; font-size: 18px; font-weight: 600; color: var(--text-primary); }
 
     @media (max-width: 540px) {
-      .wizard-card { padding: 22px 20px; }
-      .mode-inline { grid-template-columns: 1fr; }
+      .wizard-card { padding: 18px 18px; }
+      .cred-grid, .mode-inline { grid-template-columns: 1fr; }
       header[role="banner"] { padding: 0 14px; }
     }
   </style>
@@ -1827,17 +1965,47 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
             <div class="details-error-text" id="s2-error-detail-text"></div>
           </details>
 
-          <form id="connect-form" novalidate>
-            <div class="field-group">
-              <label class="field-label" for="input-tunnel-id" id="lbl-tunnel-id">Tunnel ID</label>
-              <input type="text" id="input-tunnel-id" class="mono-input" placeholder="tunnel_..." autocomplete="off" spellcheck="false" />
+          <!-- Contextual Inline Visual Guide (Auto-switches Tunnel ID <-> API Key, Auto-collapses when complete) -->
+          <div class="inline-guide" id="s2a-visual-guide" data-guide-key="tunnel">
+            <div class="inline-guide-bar">
+              <div class="guide-step-tabs" role="tablist" aria-label="Hướng dẫn lấy mã kết nối">
+                <button type="button" class="guide-step-tab active" id="tab-guide-tunnel" role="tab" aria-selected="true">1. Tạo Tunnel ID</button>
+                <button type="button" class="guide-step-tab" id="tab-guide-apikey" role="tab" aria-selected="false">2. Tạo API Key</button>
+              </div>
+              <a href="https://platform.openai.com/settings/organization/tunnels" target="_blank" rel="noopener noreferrer" class="inline-guide-link" id="s2a-guide-ext-link">
+                <span id="s2a-guide-ext-lbl">Mở OpenAI Tunnels</span>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+              </a>
             </div>
+            <button type="button" class="inline-guide-figure" id="s2a-guide-btn" aria-label="Phóng to ảnh hướng dẫn">
+              <img id="s2a-guide-img" src="/setup/assets/guide-02-vi.png" alt="Hướng dẫn tạo Tunnel ID" />
+              <span class="inline-guide-zoom">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <span id="s2a-guide-zoom-txt">Phóng to</span>
+              </span>
+            </button>
+            <div class="inline-guide-done-row" id="s2a-guide-done-row">
+              <span class="inline-guide-done-left">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg>
+                <span id="s2a-guide-done-lbl">Đã nhập đủ Tunnel ID và API Key</span>
+              </span>
+              <button type="button" class="btn btn-link btn-sm" id="btn-s2a-guide-expand" style="padding:0; min-height:22px;">Xem lại ảnh</button>
+            </div>
+          </div>
 
-            <div class="field-group">
-              <label class="field-label" for="input-runtime-key" id="lbl-api-key">API Key</label>
-              <div class="input-wrap">
-                <input type="password" id="input-runtime-key" class="has-eye" placeholder="Nhập API Key của bạn" autocomplete="off" />
-                <button type="button" class="input-eye-btn" id="btn-toggle-key-vis">Hiện</button>
+          <form id="connect-form" novalidate>
+            <div class="cred-grid">
+              <div class="field-group">
+                <label class="field-label" for="input-tunnel-id" id="lbl-tunnel-id">Tunnel ID</label>
+                <input type="text" id="input-tunnel-id" class="mono-input" placeholder="tunnel_..." autocomplete="off" spellcheck="false" />
+              </div>
+
+              <div class="field-group">
+                <label class="field-label" for="input-runtime-key" id="lbl-api-key">API Key</label>
+                <div class="input-wrap">
+                  <input type="password" id="input-runtime-key" class="has-eye" placeholder="Nhập API Key của bạn" autocomplete="off" />
+                  <button type="button" class="input-eye-btn" id="btn-toggle-key-vis">Hiện</button>
+                </div>
               </div>
             </div>
 
@@ -1857,8 +2025,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
 
             <button type="submit" class="btn btn-primary btn-full" id="btn-submit-connect">Kết nối và tiếp tục</button>
 
-            <div class="secondary-link-row">
-              <button type="button" class="btn btn-link" id="btn-open-cred-guide">Tôi chưa có mã kết nối</button>
+            <div class="secondary-link-row hidden" id="s2a-back-row">
               <button type="button" class="btn btn-link hidden" id="btn-cancel-change-tunnel">Quay lại</button>
             </div>
           </form>
@@ -1912,13 +2079,22 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
           <!-- Stage 2B-1: Connect ChatGPT Plugin -->
           <div id="s2b-stage-plugin">
             <p class="step2b-lead" id="s2b-plugin-lead">Mở ChatGPT và gắn ứng dụng WinOwner bằng Tunnel ID ở trên (hoặc làm mới nếu đã tạo trước đó).</p>
+            <div class="inline-guide" id="s2b-visual-guide" data-guide-key="plugin">
+              <div class="inline-guide-bar">
+                <span class="inline-guide-label" id="s2b-guide-lbl">Vị trí nút trên trang ChatGPT Plugins</span>
+              </div>
+              <button type="button" class="inline-guide-figure" id="s2b-guide-btn" aria-label="Phóng to ảnh hướng dẫn">
+                <img id="s2b-guide-img" src="/setup/assets/guide-03-vi.png" alt="Hướng dẫn thêm plugin trên ChatGPT" />
+                <span class="inline-guide-zoom">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                  <span id="s2b-guide-zoom-txt">Phóng to</span>
+                </span>
+              </button>
+            </div>
             <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-full" id="btn-open-chatgpt-plugins">
               <span id="s2b-open-chatgpt-lbl">Mở trang kết nối ChatGPT</span>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
             </a>
-            <div class="secondary-link-row">
-              <button type="button" class="btn btn-link" id="btn-open-plugin-guide">Xem hướng dẫn có ảnh minh họa</button>
-            </div>
           </div>
 
           <!-- Stage 2B-2: Send Verified Read-Only Prompt -->
@@ -1981,7 +2157,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
             </div>
             <button type="button" class="btn btn-sm" id="btn-s3-copy-tid">Sao chép</button>
           </div>
-          <div class="callout info" id="s3-info-callout" aria-live="polite">
+          <div class="callout info" id="s3-info-callout" aria-live="polite" style="margin-bottom:10px;">
             <span class="callout-icon" aria-hidden="true">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
             </span>
@@ -1989,6 +2165,18 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
               <div class="callout-title" id="s3-info-title">Đang kết nối ở chế độ Chỉ xem (An toàn)</div>
               <p class="callout-desc" id="s3-info-desc"></p>
             </div>
+          </div>
+          <div class="inline-guide" id="s3-visual-guide" data-guide-key="auth">
+            <div class="inline-guide-bar">
+              <span class="inline-guide-label" id="s3-guide-lbl">Cài đặt xác thực &amp; quyền trong ChatGPT</span>
+            </div>
+            <button type="button" class="inline-guide-figure" id="s3-guide-btn" aria-label="Phóng to ảnh hướng dẫn">
+              <img id="s3-guide-img" src="/setup/assets/guide-04-vi.png" alt="Hướng dẫn xác thực và cấp quyền plugin" />
+              <span class="inline-guide-zoom">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <span id="s3-guide-zoom-txt">Phóng to</span>
+              </span>
+            </button>
           </div>
           <button type="button" class="btn btn-primary btn-full" id="btn-s3-primary">Chuyển sang chế độ xác thực &amp; tiếp tục</button>
           <a href="https://chatgpt.com/plugins" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-full hidden" id="btn-s3-open-plugins">
@@ -2067,7 +2255,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
     </div>
   </footer>
 
-  <!-- Illustrated Step-by-Step Guide Modal (Shown Only When Requested) -->
+  <!-- Click-to-Zoom Lightbox for Visual Guide -->
   <div id="guide-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
     <div class="modal-panel">
       <div class="modal-header">
@@ -2078,17 +2266,10 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       </div>
       <div class="modal-body">
         <div class="guide-img-wrap">
-          <img id="guide-modal-img" src="/setup/assets/guide-01-vi.png" alt="Step illustration" />
+          <img id="guide-modal-img" src="/setup/assets/guide-02-vi.png" alt="Step illustration" />
         </div>
         <p class="guide-caption" id="guide-modal-desc"></p>
-        <a href="https://platform.openai.com/settings/organization/api-keys" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" id="guide-modal-action">Mở trang OpenAI</a>
-      </div>
-      <div class="modal-footer">
-        <span class="guide-counter" id="guide-modal-counter">1 / 2</span>
-        <div class="guide-nav-group">
-          <button type="button" class="btn btn-sm" id="btn-guide-prev">Trước</button>
-          <button type="button" class="btn btn-primary btn-sm" id="btn-guide-next">Tiếp theo</button>
-        </div>
+        <a href="https://platform.openai.com/settings/organization/tunnels" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" id="guide-modal-action">Mở trang OpenAI</a>
       </div>
     </div>
   </div>
@@ -2258,58 +2439,55 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
     let step1ErrorDetail = '';
     let pollTimer = null;
     let reconnectFailures = 0;
-    let guideGroup = 'creds'; // 'creds' (slides 1-2) | 'plugin' (slides 3-4)
-    let guideIndex = 0;
+    let activeCredGuide = 'tunnel'; // 'tunnel' | 'apikey'
+    let credGuideForceOpen = false;
+    let activeLightboxKey = 'tunnel';
 
-    const GUIDE_SLIDES = {
-      creds: [
-        {
-          imgVi: '/setup/assets/guide-01-vi.png',
-          imgEn: '/setup/assets/guide-01-en.png',
-          titleVi: 'Bước 1/2 — Tạo API Key trên OpenAI',
-          titleEn: 'Step 1/2 — Create an OpenAI API Key',
-          descVi: 'Mở trang OpenAI API Keys, nhấn Create new secret key, đặt tên (ví dụ WinOwner), tạo khóa và sao chép ngay (khóa chỉ hiển thị một lần).',
-          descEn: 'Open OpenAI API Keys, click Create new secret key, give it a name (e.g. WinOwner), create it and copy it immediately (shown once).',
-          url: 'https://platform.openai.com/settings/organization/api-keys',
-          ctaVi: 'Mở trang OpenAI API Keys',
-          ctaEn: 'Open OpenAI API Keys'
-        },
-        {
-          imgVi: '/setup/assets/guide-02-vi.png',
-          imgEn: '/setup/assets/guide-02-en.png',
-          titleVi: 'Bước 2/2 — Tạo Tunnel và lấy Tunnel ID',
-          titleEn: 'Step 2/2 — Create a Tunnel & Copy Tunnel ID',
-          descVi: 'Mở trang OpenAI Tunnels, nhấn Create tunnel, chọn tổ chức và workspace ChatGPT của bạn rồi sao chép mã bắt đầu bằng tunnel_.',
-          descEn: 'Open OpenAI Tunnels, click Create tunnel, select your organization and ChatGPT workspace, then copy the ID starting with tunnel_.',
-          url: 'https://platform.openai.com/settings/organization/tunnels',
-          ctaVi: 'Mở trang OpenAI Tunnels',
-          ctaEn: 'Open OpenAI Tunnels'
-        }
-      ],
-      plugin: [
-        {
-          imgVi: '/setup/assets/guide-03-vi.png',
-          imgEn: '/setup/assets/guide-03-en.png',
-          titleVi: 'Bước 1/2 — Gắn WinOwner vào ChatGPT',
-          titleEn: 'Step 1/2 — Connect WinOwner in ChatGPT',
-          descVi: 'Mở trang Connectors/Plugins trong ChatGPT, nhấn Add -> Add custom server, chọn mục Tunnel, dán Tunnel ID đã sao chép và nhấn Create (nếu đã có sẵn, mở plugin cũ và nhấn Refresh).',
-          descEn: 'Open ChatGPT Connectors/Plugins, click Add -> Add custom server, choose Tunnel, paste your copied Tunnel ID and click Create (or open your existing plugin and click Refresh).',
-          url: 'https://chatgpt.com/plugins',
-          ctaVi: 'Mở trang kết nối ChatGPT',
-          ctaEn: 'Open ChatGPT Plugins'
-        },
-        {
-          imgVi: '/setup/assets/guide-04-vi.png',
-          imgEn: '/setup/assets/guide-04-en.png',
-          titleVi: 'Bước 2/2 — Tuỳ chỉnh quyền thông báo (tuỳ chọn)',
-          titleEn: 'Step 2/2 — Notification Preferences (Optional)',
-          descVi: 'Trong cài đặt ứng dụng trên ChatGPT, bạn có thể chọn mức hỏi xác nhận trước khi chạy công cụ. WinOwner vẫn luôn giữ chế độ Chỉ xem an toàn ở phía máy tính.',
-          descEn: 'Inside the ChatGPT app settings, you can adjust confirmation prompts. WinOwner always keeps Read-Only protection enforced locally on your PC.',
-          url: 'https://chatgpt.com/plugins',
-          ctaVi: 'Mở cài đặt ChatGPT',
-          ctaEn: 'Open ChatGPT Settings'
-        }
-      ]
+    const INLINE_GUIDES = {
+      tunnel: {
+        imgVi: '/setup/assets/guide-02-vi.png',
+        imgEn: '/setup/assets/guide-02-en.png',
+        titleVi: 'Bước 1/2 — Tạo Tunnel và lấy Tunnel ID',
+        titleEn: 'Step 1/2 — Create a Tunnel & Copy Tunnel ID',
+        descVi: 'Mở trang OpenAI Tunnels, nhấn Create tunnel, chọn tổ chức và workspace ChatGPT rồi sao chép mã bắt đầu bằng tunnel_.',
+        descEn: 'Open OpenAI Tunnels, click Create tunnel, select your organization and ChatGPT workspace, then copy the ID starting with tunnel_.',
+        url: 'https://platform.openai.com/settings/organization/tunnels',
+        ctaVi: 'Mở OpenAI Tunnels',
+        ctaEn: 'Open OpenAI Tunnels'
+      },
+      apikey: {
+        imgVi: '/setup/assets/guide-01-vi.png',
+        imgEn: '/setup/assets/guide-01-en.png',
+        titleVi: 'Bước 2/2 — Tạo API Key trên OpenAI',
+        titleEn: 'Step 2/2 — Create an OpenAI API Key',
+        descVi: 'Mở trang OpenAI API Keys, nhấn Create new secret key, đặt tên (ví dụ WinOwner MCP Runtime), tạo khóa và dán ngay vào ô API Key.',
+        descEn: 'Open OpenAI API Keys, click Create new secret key, name it (e.g. WinOwner MCP Runtime), create it and paste it immediately.',
+        url: 'https://platform.openai.com/settings/organization/api-keys',
+        ctaVi: 'Mở OpenAI API Keys',
+        ctaEn: 'Open OpenAI API Keys'
+      },
+      plugin: {
+        imgVi: '/setup/assets/guide-03-vi.png',
+        imgEn: '/setup/assets/guide-03-en.png',
+        titleVi: 'Gắn ứng dụng WinOwner vào ChatGPT Plugins',
+        titleEn: 'Add WinOwner App in ChatGPT Plugins',
+        descVi: 'Trên trang ChatGPT Plugins, bấm Add -> Add custom MCP server, chọn Tunnel, dán Tunnel ID rồi bấm Create as a plugin (nếu đã tạo sẵn, mở plugin đó và bấm Refresh).',
+        descEn: 'On ChatGPT Plugins, click Add -> Add custom MCP server, select Tunnel, paste your Tunnel ID and click Create as a plugin (or open your existing plugin and click Refresh).',
+        url: 'https://chatgpt.com/plugins',
+        ctaVi: 'Mở trang kết nối ChatGPT',
+        ctaEn: 'Open ChatGPT Plugins'
+      },
+      auth: {
+        imgVi: '/setup/assets/guide-04-vi.png',
+        imgEn: '/setup/assets/guide-04-en.png',
+        titleVi: 'Cài đặt xác thực & quyền trong ChatGPT',
+        titleEn: 'Configure Authentication & Permissions in ChatGPT',
+        descVi: 'Để dùng quyền ghi hoặc điều khiển theo xác nhận, chuyển plugin sang xác thực OAuth tại chatgpt.com/plugins, đăng nhập và quay lại đây bấm Phê duyệt. Mục Permissions chỉ điều chỉnh số lần hỏi xác nhận.',
+        descEn: 'For write or owner-confirmed actions, switch the plugin to OAuth at chatgpt.com/plugins, sign in, and return here to approve once. Permissions only adjusts confirmation prompt frequency.',
+        url: 'https://chatgpt.com/plugins',
+        ctaVi: 'Mở cài đặt ChatGPT Plugins',
+        ctaEn: 'Open ChatGPT Plugins'
+      }
     };
 
     const I18N = {
@@ -2354,7 +2532,14 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         btnConnect: 'Kết nối và tiếp tục',
         btnConnecting: 'Đang kết nối...',
         btnRetry: 'Thử lại',
-        btnNoCode: 'Tôi chưa có mã kết nối',
+        tabGuideTunnel: '1. Tạo Tunnel ID',
+        tabGuideApiKey: '2. Tạo API Key',
+        guideZoomTxt: 'Phóng to',
+        guideZoomAria: 'Phóng to ảnh hướng dẫn',
+        guideDoneLbl: 'Đã nhập đủ Tunnel ID và API Key',
+        guideExpandBtn: 'Xem lại ảnh',
+        s2bGuideLbl: 'Vị trí nút trên trang ChatGPT Plugins',
+        s3GuideLbl: 'Cài đặt xác thực & quyền trong ChatGPT',
         btnCancelChange: 'Quay lại',
         s2bBadge: 'Đường truyền sẵn sàng',
         btnChangeTunnel: 'Đổi mã kết nối',
@@ -2383,7 +2568,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         confirmOwnerBtn: 'Xác nhận cấp quyền chủ máy',
         denyBtn: 'Từ chối',
         s3WaitTitle: 'Đang chờ xác nhận đăng nhập từ ChatGPT',
-        s3WaitDesc: 'Mở trang kết nối ChatGPT, chuyển ứng dụng WinOwner sang xác thực OAuth và hoàn tất đăng nhập. Trang này sẽ tự hiện yêu cầu để bạn phê duyệt một lần.',
+        s3WaitDesc: 'Mở ChatGPT Plugins, bật OAuth cho WinOwner và đăng nhập. Yêu cầu phê duyệt sẽ tự hiện tại đây.',
         s3RoSavedTitle: 'Tái sử dụng mã kết nối đã lưu — không cần cài đặt lại',
         s3RoSavedDesc: 'WinOwner sẽ dùng lại Tunnel ID và API Key đã lưu để bật chế độ xác thực chủ máy (OAuth), sau đó giữ một lần phê duyệt quyền ngay tại đây.',
         s3RoNoSavedTitle: 'Chưa có mã kết nối đầy đủ trên máy',
@@ -2516,7 +2701,14 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         btnConnect: 'Connect and continue',
         btnConnecting: 'Connecting...',
         btnRetry: 'Try again',
-        btnNoCode: 'I do not have connection codes yet',
+        tabGuideTunnel: '1. Create Tunnel ID',
+        tabGuideApiKey: '2. Create API Key',
+        guideZoomTxt: 'Zoom',
+        guideZoomAria: 'Enlarge guide screenshot',
+        guideDoneLbl: 'Tunnel ID and API Key filled',
+        guideExpandBtn: 'Show guide',
+        s2bGuideLbl: 'Where to click in ChatGPT Plugins',
+        s3GuideLbl: 'Authentication & permissions in ChatGPT',
         btnCancelChange: 'Back',
         s2bBadge: 'Connection ready',
         btnChangeTunnel: 'Change connection',
@@ -2545,7 +2737,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         confirmOwnerBtn: 'Confirm Owner Access',
         denyBtn: 'Deny',
         s3WaitTitle: 'Waiting for OAuth sign-in from ChatGPT',
-        s3WaitDesc: 'Open ChatGPT Plugins, switch the WinOwner app to OAuth authentication, and sign in. Your single approval prompt will appear here automatically.',
+        s3WaitDesc: 'Open ChatGPT Plugins, switch WinOwner to OAuth and sign in. Your approval prompt appears here automatically.',
         s3RoSavedTitle: 'Saved connection reused — no reinstall needed',
         s3RoSavedDesc: 'WinOwner will reuse your saved Tunnel ID and API Key to switch to OAuth account mode, then show one clear approval step right here.',
         s3RoNoSavedTitle: 'Saved connection codes incomplete',
@@ -2728,10 +2920,23 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
     }
 
-    function openGuideModal(groupName) {
-      guideGroup = groupName === 'plugin' ? 'plugin' : 'creds';
-      guideIndex = 0;
-      renderGuideSlide();
+    function openGuideLightbox(key) {
+      const k = INLINE_GUIDES[key] ? key : 'tunnel';
+      activeLightboxKey = k;
+      const g = INLINE_GUIDES[k];
+      const isVi = currentLang === 'vi';
+      setText('guide-modal-title', isVi ? g.titleVi : g.titleEn);
+      setText('guide-modal-desc', isVi ? g.descVi : g.descEn);
+      const imgEl = document.getElementById('guide-modal-img');
+      if (imgEl) {
+        imgEl.setAttribute('src', isVi ? g.imgVi : g.imgEn);
+        imgEl.setAttribute('alt', isVi ? g.titleVi : g.titleEn);
+      }
+      const actEl = document.getElementById('guide-modal-action');
+      if (actEl) {
+        actEl.setAttribute('href', g.url);
+        actEl.textContent = isVi ? g.ctaVi : g.ctaEn;
+      }
       showEl('guide-modal', true);
       document.getElementById('btn-close-guide').focus();
     }
@@ -2740,33 +2945,77 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       showEl('guide-modal', false);
     }
 
-    function renderGuideSlide() {
-      const list = GUIDE_SLIDES[guideGroup] || GUIDE_SLIDES.creds;
-      const idx = Math.max(0, Math.min(guideIndex, list.length - 1));
-      guideIndex = idx;
-      const slide = list[idx];
+    function syncInlineGuides() {
       const isVi = currentLang === 'vi';
-      setText('guide-modal-title', isVi ? slide.titleVi : slide.titleEn);
-      setText('guide-modal-desc', isVi ? slide.descVi : slide.descEn);
-      const imgEl = document.getElementById('guide-modal-img');
-      if (imgEl) {
-        imgEl.setAttribute('src', isVi ? slide.imgVi : slide.imgEn);
-        imgEl.setAttribute('alt', isVi ? slide.titleVi : slide.titleEn);
+      const tidInput = document.getElementById('input-tunnel-id');
+      const keyInput = document.getElementById('input-runtime-key');
+      const tidVal = tidInput ? tidInput.value.trim() : '';
+      const keyVal = keyInput ? keyInput.value.trim() : '';
+      const tidValid = /^tunnel_[A-Za-z0-9_-]{4,}$/.test(tidVal);
+      const keyValid = keyVal.length >= 10;
+      const isConnecting = uiOverrideState === 'connecting';
+      const shouldCollapse = ((tidValid && keyValid) || isConnecting) && !credGuideForceOpen;
+
+      const credKey = activeCredGuide === 'apikey' ? 'apikey' : 'tunnel';
+      const credGuide = INLINE_GUIDES[credKey];
+
+      const s2aWrap = document.getElementById('s2a-visual-guide');
+      if (s2aWrap) {
+        s2aWrap.setAttribute('data-guide-key', credKey);
+        s2aWrap.classList.toggle('collapsed', shouldCollapse);
       }
-      const actEl = document.getElementById('guide-modal-action');
-      if (actEl) {
-        actEl.setAttribute('href', slide.url);
-        actEl.textContent = isVi ? slide.ctaVi : slide.ctaEn;
+      const tabT = document.getElementById('tab-guide-tunnel');
+      const tabK = document.getElementById('tab-guide-apikey');
+      if (tabT) {
+        tabT.textContent = T('tabGuideTunnel');
+        tabT.classList.toggle('active', credKey === 'tunnel');
+        tabT.setAttribute('aria-selected', credKey === 'tunnel' ? 'true' : 'false');
       }
-      setText('guide-modal-counter', (idx + 1) + ' / ' + list.length);
-      const prevBtn = document.getElementById('btn-guide-prev');
-      const nextBtn = document.getElementById('btn-guide-next');
-      if (prevBtn) {
-        prevBtn.disabled = idx === 0;
-        prevBtn.textContent = T('guidePrev');
+      if (tabK) {
+        tabK.textContent = T('tabGuideApiKey');
+        tabK.classList.toggle('active', credKey === 'apikey');
+        tabK.setAttribute('aria-selected', credKey === 'apikey' ? 'true' : 'false');
       }
-      if (nextBtn) {
-        nextBtn.textContent = idx >= list.length - 1 ? T('guideDone') : T('guideNext');
+      const extLink = document.getElementById('s2a-guide-ext-link');
+      if (extLink) extLink.setAttribute('href', credGuide.url);
+      setText('s2a-guide-ext-lbl', isVi ? credGuide.ctaVi : credGuide.ctaEn);
+
+      const s2aBtn = document.getElementById('s2a-guide-btn');
+      if (s2aBtn) s2aBtn.setAttribute('aria-label', T('guideZoomAria'));
+      const s2aImg = document.getElementById('s2a-guide-img');
+      if (s2aImg) {
+        s2aImg.setAttribute('src', isVi ? credGuide.imgVi : credGuide.imgEn);
+        s2aImg.setAttribute('alt', isVi ? credGuide.titleVi : credGuide.titleEn);
+      }
+      setText('s2a-guide-zoom-txt', T('guideZoomTxt'));
+      setText('s2a-guide-done-lbl', T('guideDoneLbl'));
+      setText('btn-s2a-guide-expand', T('guideExpandBtn'));
+
+      const gPlugin = INLINE_GUIDES.plugin;
+      setText('s2b-guide-lbl', T('s2bGuideLbl'));
+      const s2bBtn = document.getElementById('s2b-guide-btn');
+      if (s2bBtn) s2bBtn.setAttribute('aria-label', T('guideZoomAria'));
+      const s2bImg = document.getElementById('s2b-guide-img');
+      if (s2bImg) {
+        s2bImg.setAttribute('src', isVi ? gPlugin.imgVi : gPlugin.imgEn);
+        s2bImg.setAttribute('alt', isVi ? gPlugin.titleVi : gPlugin.titleEn);
+      }
+      setText('s2b-guide-zoom-txt', T('guideZoomTxt'));
+
+      const gAuth = INLINE_GUIDES.auth;
+      setText('s3-guide-lbl', T('s3GuideLbl'));
+      const s3Btn = document.getElementById('s3-guide-btn');
+      if (s3Btn) s3Btn.setAttribute('aria-label', T('guideZoomAria'));
+      const s3Img = document.getElementById('s3-guide-img');
+      if (s3Img) {
+        s3Img.setAttribute('src', isVi ? gAuth.imgVi : gAuth.imgEn);
+        s3Img.setAttribute('alt', isVi ? gAuth.titleVi : gAuth.titleEn);
+      }
+      setText('s3-guide-zoom-txt', T('guideZoomTxt'));
+
+      const modal = document.getElementById('guide-modal');
+      if (modal && !modal.classList.contains('hidden')) {
+        openGuideLightbox(activeLightboxKey);
       }
     }
 
@@ -2861,8 +3110,8 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       setText('lbl-access-mode', T('lblAccessMode'));
       setText('mode-readonly-title', T('modeRoTitle'));
       setText('mode-confirm-title', T('modeConfirmTitle'));
-      setText('btn-open-cred-guide', T('btnNoCode'));
       setText('btn-cancel-change-tunnel', T('btnCancelChange'));
+      syncInlineGuides();
 
       setText('s2r-badge', T('s2rBadge'));
       setText('btn-resume-change-tunnel', T('btnChangeTunnel'));
@@ -2877,7 +3126,6 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       setText('btn-copy-tunnel-id', T('btnCopy'));
       setText('s2b-plugin-lead', T('s2bPluginLead'));
       setText('s2b-open-chatgpt-lbl', T('s2bOpenChatGpt'));
-      setText('btn-open-plugin-guide', T('s2bPluginGuide'));
       setText('s2b-plugin-ok-text', T('s2bPluginOk'));
       setText('s2b-prompt-lead', T('s2bPromptLead'));
       setText('s2b-test-prompt', T('s2bTestPrompt'));
@@ -2943,9 +3191,6 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
       setText('login-label', T('loginLabel'));
       setText('login-btn', T('loginBtn'));
 
-      if (!document.getElementById('guide-modal').classList.contains('hidden')) {
-        renderGuideSlide();
-      }
       if (latestState) renderState(latestState);
     }
 
@@ -3226,6 +3471,11 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         setText('s2-error-detail-text', connectErrorDetail);
         setText('s2-error-hint', T('s2ErrorHint'));
         showEl('btn-cancel-change-tunnel', (tunnelConnected || canResumeSaved) && !isConnecting);
+        showEl('s2a-back-row', (tunnelConnected || canResumeSaved) && !isConnecting);
+        if (tidInput && /^tunnel_[A-Za-z0-9_-]{4,}$/.test(tidInput.value.trim()) && (!document.getElementById('input-runtime-key').value.trim()) && !credGuideForceOpen) {
+          activeCredGuide = 'apikey';
+        }
+        syncInlineGuides();
 
         const submitBtn = document.getElementById('btn-submit-connect');
         submitBtn.disabled = isConnecting;
@@ -3255,6 +3505,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         if (toolVerified) setText('s2b-wait-text', T('s2bConnected'));
         else if (handshakeOk) setText('s2b-wait-text', T('s2bWaitTool'));
         else setText('s2b-wait-text', T('s2bWaitPlugin'));
+        syncInlineGuides();
       }
     }
 
@@ -3402,6 +3653,7 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
           showEl('btn-s3-reenter', false);
           setText('btn-s3-secondary', T('s3BtnBackRo'));
         }
+        syncInlineGuides();
       }
     }
 
@@ -3954,19 +4206,47 @@ SETUP_CENTER_HTML_PAGE = """<!DOCTYPE html>
         if (ev.target === ev.currentTarget) closeAdvancedDrawer();
       });
 
-      document.getElementById('btn-open-cred-guide').addEventListener('click', () => openGuideModal('creds'));
-      document.getElementById('btn-open-plugin-guide').addEventListener('click', () => openGuideModal('plugin'));
+      document.getElementById('tab-guide-tunnel').addEventListener('click', () => {
+        activeCredGuide = 'tunnel';
+        credGuideForceOpen = true;
+        syncInlineGuides();
+      });
+      document.getElementById('tab-guide-apikey').addEventListener('click', () => {
+        activeCredGuide = 'apikey';
+        credGuideForceOpen = true;
+        syncInlineGuides();
+      });
+      document.getElementById('s2a-guide-btn').addEventListener('click', () => openGuideLightbox(activeCredGuide));
+      document.getElementById('s2b-guide-btn').addEventListener('click', () => openGuideLightbox('plugin'));
+      document.getElementById('s3-guide-btn').addEventListener('click', () => openGuideLightbox('auth'));
+      document.getElementById('btn-s2a-guide-expand').addEventListener('click', () => {
+        credGuideForceOpen = true;
+        syncInlineGuides();
+      });
+      document.getElementById('input-tunnel-id').addEventListener('focus', () => {
+        activeCredGuide = 'tunnel';
+        syncInlineGuides();
+      });
+      document.getElementById('input-tunnel-id').addEventListener('input', (ev) => {
+        const val = (ev.target.value || '').trim();
+        const keyVal = (document.getElementById('input-runtime-key').value || '').trim();
+        if (/^tunnel_[A-Za-z0-9_-]{4,}$/.test(val) && !keyVal) {
+          activeCredGuide = 'apikey';
+          credGuideForceOpen = false;
+        }
+        syncInlineGuides();
+      });
+      document.getElementById('input-runtime-key').addEventListener('focus', () => {
+        activeCredGuide = 'apikey';
+        syncInlineGuides();
+      });
+      document.getElementById('input-runtime-key').addEventListener('input', () => {
+        credGuideForceOpen = false;
+        syncInlineGuides();
+      });
       document.getElementById('btn-close-guide').addEventListener('click', closeGuideModal);
       document.getElementById('guide-modal').addEventListener('click', (ev) => {
         if (ev.target === ev.currentTarget) closeGuideModal();
-      });
-      document.getElementById('btn-guide-prev').addEventListener('click', () => {
-        if (guideIndex > 0) { guideIndex -= 1; renderGuideSlide(); }
-      });
-      document.getElementById('btn-guide-next').addEventListener('click', () => {
-        const list = GUIDE_SLIDES[guideGroup] || GUIDE_SLIDES.creds;
-        if (guideIndex >= list.length - 1) closeGuideModal();
-        else { guideIndex += 1; renderGuideSlide(); }
       });
 
       document.addEventListener('keydown', (ev) => {

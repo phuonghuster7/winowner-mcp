@@ -21,16 +21,16 @@ RELEASE_VERSION = "v1.2.0"
 # Ensure child Windows PowerShell 5.1 processes do not inherit PowerShell 7 PSModulePath from pwsh CI runners.
 os.environ.pop("PSModulePath", None)
 
-# SHA-256 of the eight PNG entries in the supplied WinOwner_v1.2_APPROVED_8_UI_images.zip.
+# SHA-256 of the eight cropped, redacted, optimized UI guide PNGs in docs/assets/.
 GUIDE_PNG_SHA256 = {
-    "guide-01-en.png": "0c48ef3147bbb482c230ccb41dc47af3700198f275db1665bf5c6a959066aeab",
-    "guide-01-vi.png": "fa806fcd571567236529b50703308c2a053f53d52edba4a6fd0a2c44fb5b83e5",
-    "guide-02-en.png": "eab29c807891118e23e619d2f7920849dfdc29aa2d463bf76321faf04f5a7f6c",
-    "guide-02-vi.png": "5745360e21c38142a513236d24a78cf3e91a274efd6bb5382da5ae85ccaddaa1",
-    "guide-03-en.png": "e6e619ce5f26b617f3cd624e5189fa5f3b17d00ff0df64607112365489858176",
-    "guide-03-vi.png": "1a71a0d555ab5695ff9366a0e8f317eb498b853f60583b6f3b5ede3d365a62ed",
-    "guide-04-en.png": "ce335ca0f10d549d213ab6067fde54733fb525c5d3703e7e432431108e5e4ee6",
-    "guide-04-vi.png": "913ecac7bf51109440ea1872f294acc3d8d82328b19bb55b915510cfe5395330",
+    "guide-01-en.png": "414d69751ae203df7337e9f485bc15b4cdbfe2a671a443f642c0660401790e33",
+    "guide-01-vi.png": "d02bb04d38dd6e57996ba08f0c94f548831e3da4f98f180f9ff90512ea952911",
+    "guide-02-en.png": "fb437e3220c0b79114e2c1e1565001aff90a030e1d490d2594595b499079f2c1",
+    "guide-02-vi.png": "0f1d43569ca72289b9475cc8e8051970f3cab0cf30a0831b0a5f699b488d8d92",
+    "guide-03-en.png": "0a47d8dbd492993dfc10df45e143eb2d9201c509baf60c50e049c5b1a1a1a573",
+    "guide-03-vi.png": "3adc5135cee96c6a5156913f4a4cc4e32dfdce39093028b908cc89d9a38c63be",
+    "guide-04-en.png": "c57d91fd3ad94a9d5ea8349c3c4d938c38f099d78b6d5cf4a053b8b78e795477",
+    "guide-04-vi.png": "5231bf11d6631315f4990dc3b17f791c1bd878783551160ad1e30df3d4532787",
 }
 
 

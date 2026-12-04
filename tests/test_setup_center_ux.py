@@ -1492,17 +1492,32 @@ def test_guided_step2_handshake_tracking_tunnel_metadata_and_dark_theme():
         assert st_after_call["chatgpt_connection"]["verified_read_tool_call"] is True
         assert st_after_call["state"] == "CHATGPT_CONNECTED"
 
-        # 4. Minimal Guided Step 2, Illustrated Guide Modal, Light-default / Dark-optional theme + node --check
+        # 4. Minimal Guided Step 2, Inline Visual Guide + Click-to-Zoom Lightbox, Light-default / Dark-optional theme + node --check
         html = c_client.get("/setup").text
+        for legacy_hidden in ('id="btn-open-cred-guide"', 'id="btn-open-plugin-guide"'):
+            assert legacy_hidden not in html, f"Guide must not be hidden behind small link: {legacy_hidden}"
         for marker in (
             ':root[data-theme="dark"]',
             "let currentTheme = 'light';",
             'id="theme-toggle-btn"',
-            'id="btn-open-cred-guide"',
-            'id="btn-open-plugin-guide"',
+            'id="s2a-visual-guide"',
+            'id="tab-guide-tunnel"',
+            'id="tab-guide-apikey"',
+            'id="s2a-guide-btn"',
+            'id="s2a-guide-img"',
+            'id="btn-s2a-guide-expand"',
+            'id="s2b-visual-guide"',
+            'id="s2b-guide-btn"',
+            'id="s2b-guide-img"',
+            'id="s3-visual-guide"',
+            'id="s3-guide-btn"',
+            'id="s3-guide-img"',
             'id="guide-modal"',
             'id="guide-modal-img"',
             'id="guide-modal-action"',
+            "INLINE_GUIDES",
+            "syncInlineGuides",
+            "openGuideLightbox",
             "https://platform.openai.com/settings/organization/tunnels",
             "https://platform.openai.com/settings/organization/api-keys",
             "https://chatgpt.com/plugins",
@@ -1532,14 +1547,14 @@ def test_guided_step2_handshake_tracking_tunnel_metadata_and_dark_theme():
         assert "spinner" not in wait_box_m.group(0), "s2b-wait-box must NOT render an infinite spinner!"
         assert ".innerHTML" not in html
 
-        # 5. Illustrated Guide PNG asset endpoint: strict allowlist + path traversal rejected
-        ok_png = c_client.get("/setup/assets/guide-01-vi.png")
-        assert ok_png.status_code == 200
-        assert ok_png.headers.get("content-type", "").startswith("image/png")
-        assert ok_png.headers.get("x-content-type-options") == "nosniff"
-        assert ok_png.content.startswith(b"\x89PNG\r\n\x1a\n")
-        ok_png_en = c_client.get("/setup/assets/guide-04-en.png")
-        assert ok_png_en.status_code == 200
+        # 5. Illustrated Guide PNG asset endpoint: all 8 VI/EN assets valid + strict allowlist + path traversal rejected
+        for i in range(1, 5):
+            for lg in ("vi", "en"):
+                res_png = c_client.get(f"/setup/assets/guide-0{i}-{lg}.png")
+                assert res_png.status_code == 200, f"Asset missing: guide-0{i}-{lg}.png"
+                assert res_png.headers.get("content-type", "").startswith("image/png")
+                assert res_png.headers.get("x-content-type-options") == "nosniff"
+                assert res_png.content.startswith(b"\x89PNG\r\n\x1a\n")
         assert c_client.get("/setup/assets/unknown.png").status_code == 404
         assert c_client.get("/setup/assets/..%2F..%2FREADME.md").status_code == 404
 
